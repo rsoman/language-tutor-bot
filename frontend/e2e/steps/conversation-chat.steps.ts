@@ -178,8 +178,8 @@ When('the learner presses Shift+Enter', async ({ page }) => {
 })
 
 When('the learner sends {int} messages', async ({ page }, count: number) => {
-  for (let n = 1; n <= count; n += 1) {
-    await messageBox(page).fill(`Message ${n}`)
+  for (let number = 1; number <= count; number += 1) {
+    await messageBox(page).fill(`Message ${number}`)
     // click() waits until Send is enabled again, that is until the previous reply arrived.
     await sendButton(page).click()
   }
