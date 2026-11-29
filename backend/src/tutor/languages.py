@@ -56,6 +56,17 @@ LANGUAGES: dict[str, LanguageProfile] = {
 }
 
 
+def get_language_registry() -> dict[str, LanguageProfile]:
+    """The languages the app offers, by code.
+
+    A FastAPI dependency, so tests can swap in a made-up registry with
+    `app.dependency_overrides` (architecture.md: wiring through create_app and dependencies).
+    It lives here, next to the registry, so every router can use it without importing another
+    router.
+    """
+    return LANGUAGES
+
+
 def get_language(code: str) -> LanguageProfile:
     try:
         return LANGUAGES[code]
