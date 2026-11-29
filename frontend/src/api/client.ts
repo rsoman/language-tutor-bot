@@ -12,7 +12,6 @@ import type { Conversation, Turn } from './tutorTypes'
 export type { Conversation, Feedback, Segment, TutorMessage, Turn } from './tutorTypes'
 
 export type Language = z.infer<typeof LanguagesLanguagesGetResponse>[number]
-export type Level = Language['levels'][number]
 
 // In development Vite forwards /api/* to the FastAPI app (see vite.config.ts).
 function apiUrl(path: string): string {

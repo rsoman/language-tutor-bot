@@ -46,9 +46,9 @@ Given('the learner has not chosen a language', async ({ fakeApi }) => {
 Given(
   'the learner has chosen {string} at level {string}',
   async ({ page, fakeApi }, language: string, level: string) => {
-    const offered = fakeApi.languages.find((l) => l.name === language)
+    const offered = fakeApi.languages.find((fake) => fake.name === language)
     expect(offered).toBeDefined()
-    if (offered?.levels.some((l) => l.code === level)) {
+    if (offered?.levels.some((fakeLevel) => fakeLevel.code === level)) {
       await chooseLanguage(page, language, level)
       return
     }
@@ -63,7 +63,7 @@ Given(
 )
 
 Given('the API no longer offers {string}', async ({ fakeApi }, language: string) => {
-  fakeApi.languages = fakeApi.languages.filter((l) => l.name !== language)
+  fakeApi.languages = fakeApi.languages.filter((fake) => fake.name !== language)
 })
 
 Given('the languages request fails once', async ({ fakeApi }) => {
@@ -103,13 +103,13 @@ Given(
   'the API sends the levels of {string} in the order {string}',
   async ({ fakeApi }, language: string, order: string) => {
     const codes = order.split(', ')
-    fakeApi.languages = fakeApi.languages.map((l) =>
-      l.name !== language
-        ? l
+    fakeApi.languages = fakeApi.languages.map((fake) =>
+      fake.name !== language
+        ? fake
         : {
-            ...l,
+            ...fake,
             levels: codes.map((code) => {
-              const level = l.levels.find((lv) => lv.code === code)
+              const level = fake.levels.find((fakeLevel) => fakeLevel.code === code)
               if (!level) throw new Error(`${language} has no level ${code}`)
               return level
             }),
@@ -261,7 +261,7 @@ Then('the levels offered are {string}', async ({ page }, levels: string) => {
   const names = await group
     .getByRole('radio')
     .evaluateAll((radios) =>
-      radios.map((r) => (r as HTMLInputElement).labels?.[0]?.textContent?.trim() ?? ''),
+      radios.map((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent?.trim() ?? ''),
     )
   expect(names.join(', ')).toBe(levels)
 })
