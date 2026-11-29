@@ -36,7 +36,8 @@ Layering, auth, data and AI rules: `architecture.md`.
 ## FastAPI
 
 - `create_app()` builds the app. Tests call it; do not import a global `app` into tests.
-- One router per area in `src/tutor/routers/` once there is more than a handful of endpoints.
+- One `APIRouter` per area in `src/tutor/routers/`, its models in `src/tutor/schemas/` (folder
+  layout in `architecture.md`). `main.py` only builds the app.
 - Request and response bodies are Pydantic models with explicit field constraints (`Field(min_length=...)`).
 - Return models, not dicts. Name them `<Thing>In` / `<Thing>Out`.
 - Every new endpoint has tests using `TestClient` (unit) and, for spec criteria, a BDD scenario.
