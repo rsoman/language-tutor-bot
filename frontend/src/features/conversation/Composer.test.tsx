@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { appendWord, Composer } from './Composer'
@@ -22,6 +22,17 @@ describe('Composer', () => {
       'Hello{Shift>}{Enter}{/Shift}',
     )
     expect(onSend).not.toHaveBeenCalled()
+  })
+
+  // Spec 003: with an input method (IME), Enter first finishes the word being composed.
+  test('Enter while a word is being composed does not send', () => {
+    const onSend = vi.fn()
+    render(<Composer onSend={onSend} disabled={false} />)
+    const box = screen.getByRole('textbox', { name: 'Message' })
+    fireEvent.change(box, { target: { value: 'Hello' } })
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true })
+    expect(onSend).not.toHaveBeenCalled()
+    expect(box).toHaveValue('Hello')
   })
 
   test('the message is limited to 500 characters', () => {

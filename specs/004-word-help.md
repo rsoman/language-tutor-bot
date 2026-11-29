@@ -1,6 +1,6 @@
 # 004: Word help (frontend, with the API contract stub)
 
-- **Status:** draft (scenarios for the owner's approval in a spec-only PR, 2026-11-28; code in PR #5)
+- **Status:** approved (spec-only PR #17, 2026-11-28); amended at the owner's request in PR #5 (2026-11-29)
 - **Owner:** Claude-generated (frontend, the request model, a router that answers 501). The response
   model and looking words up (word data, retrieval) are hand-written by Ravi (his decision,
   2026-11-27).

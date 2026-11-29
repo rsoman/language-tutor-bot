@@ -1,5 +1,6 @@
 // The conversation's state and the reducer that changes it. Kept free of React and fetch,
-// so each change is easy to read and to test.
+// so each change is easy to read and to test. The reducer is pure: item ids come in the
+// actions, made by the provider.
 import type { Feedback, TutorMessage } from '../../api/client'
 
 export type TutorItem = { id: string; role: 'tutor'; message: TutorMessage }
@@ -24,7 +25,13 @@ export type ConversationState = {
 
 export type ConversationAction =
   | { type: 'start'; key: string }
-  | { type: 'started'; key: string; conversationId: string; opening: TutorMessage }
+  | {
+      type: 'started'
+      key: string
+      conversationId: string
+      openingId: string
+      opening: TutorMessage
+    }
   | { type: 'startFailed'; key: string }
   | { type: 'send'; key: string; itemId: string; text: string }
   | { type: 'resend'; key: string; itemId: string }
@@ -33,6 +40,7 @@ export type ConversationAction =
       key: string
       conversationId: string
       itemId: string
+      replyId: string
       feedback: Feedback[]
       reply: TutorMessage
     }
@@ -43,12 +51,6 @@ export const initialState: ConversationState = {
   status: 'idle',
   conversationId: null,
   items: [],
-}
-
-let nextId = 0
-export function newItemId(): string {
-  nextId += 1
-  return `item-${nextId}`
 }
 
 function updateLearner(
@@ -86,7 +88,7 @@ export function conversationReducer(
         ...state,
         status: 'ready',
         conversationId: action.conversationId,
-        items: [{ id: newItemId(), role: 'tutor', message: action.opening }],
+        items: [{ id: action.openingId, role: 'tutor', message: action.opening }],
       }
     case 'startFailed':
       return { ...state, status: 'failed' }
@@ -114,7 +116,7 @@ export function conversationReducer(
             status: 'sent',
             feedback: action.feedback,
           }),
-          { id: newItemId(), role: 'tutor', message: action.reply },
+          { id: action.replyId, role: 'tutor', message: action.reply },
         ],
       }
     case 'sendFailed':

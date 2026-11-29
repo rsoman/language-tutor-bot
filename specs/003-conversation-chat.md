@@ -58,6 +58,8 @@ Red (accent) means a mistake, amber (highlight) means help, as on the Cards boar
 - Without a chosen language the spec 002 prompt shows instead (unchanged).
 - The learner types a message and presses Send or Enter (Shift+Enter adds a new line instead). The message appears at once as a learner
   bubble, the input clears, and a "Tutor is typing" indicator shows until the reply arrives.
+- While the learner is still composing a word with an input method, Enter finishes the word and does
+  not send (owner, 2026-11-29).
 - The reply adds feedback cards under the learner's message (in the order the API sends them),
   then the tutor's next message.
 - Send is disabled while the input is empty or only spaces, while a reply is pending, and while
@@ -100,6 +102,7 @@ land, the frontend switches to generated types (`pnpm gen:api`) and deletes `tut
 {
   "feedback": [
     {
+      "id": "f-1",
       "kind": "grammar_error",
       "original": "…",
       "replacement": "…",
@@ -116,7 +119,9 @@ land, the frontend switches to generated types (`pnpm gen:api`) and deletes `tut
 ```
 
 - `TutorMessageOut`: `text` (target language), `translation` (learner's language, may be null).
-- `FeedbackOut`: `kind` is one of `grammar_error`, `new_word`, `known_word`, `unclear_word`.
+- `FeedbackOut`: `id` is a string, unique among the cards of one turn, so the frontend can key each
+  card (React keys; owner, 2026-11-29). The backend sets it after parsing the LLM output; the
+  LLM is never asked for ids. `kind` is one of `grammar_error`, `new_word`, `known_word`, `unclear_word`.
   `original`, `replacement`, `explanation` and `corrected_sentence` are each nullable; which ones
   are set depends on the kind (table above).
 - `corrected_sentence` is a list of segments, so the frontend never computes spans from character
@@ -390,7 +395,9 @@ Backend criteria (pytest, `backend/tests/test_conversations.py`; the contract ca
       his decision on 2026-11-26.)
 
 Component tests (Vitest) cover: each card kind's heading and colour class; the corrected sentence
-renders changed segments in `<strong>`; Enter sends and Shift+Enter does not; the 500-character
+renders changed segments in `<strong>`; Enter sends and Shift+Enter does not; Enter during input
+method composition does not send (a component test, since a browser test cannot drive an input
+method reliably); the 500-character
 limit; the "Tutor is typing" indicator; the start error with "Try again"; no conversation starts
 while no language is chosen; a late failure from an older start does not fail a newer start for
 the same level; a late success from an older start does not replace a newer start for the same
@@ -426,6 +433,9 @@ browser test.
 
 - Folder: `frontend/src/features/conversation/` (screen, message list, bubbles, `FeedbackCard`,
   `CorrectedSentence`, `Composer`, `useConversation` hook).
-- `useConversation` uses TanStack Query mutations for start and send; message list state lives in the hook.
+- `ConversationProvider` (read with `useConversation`) sits above the routes so the conversation
+  survives a switch to Grammar and back. Start and send go through TanStack Query mutations, used
+  only as transport; the transcript and each message's status live in a reducer, because a
+  mutation tracks one request per hook, not per message.
 - Fake API for Playwright: extend `e2e/steps/fixtures.ts` with `/api/conversations` routes driven by
   the Given steps.

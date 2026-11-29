@@ -11,6 +11,7 @@ const sentence = [
 
 function feedback(kind: Feedback['kind'], overrides: Partial<Feedback> = {}): Feedback {
   return {
+    id: 'f-1',
     kind,
     original: 'bad part',
     replacement: 'good part',
