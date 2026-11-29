@@ -91,9 +91,11 @@ logic. This spec delivers the stub, which answers 501 to a valid request.
 - `title` is in the learner's language; `example` in the target language.
 - `best_score` is null until the learner has taken a test on the topic.
 - `passed` is decided by the server (the pass mark is not the frontend's business).
-- 422 for an unsupported language, a level outside it, or a missing parameter (shared
-  `LanguageLevelIn`). The language is checked first, so with an unsupported language the level is
-  not looked at.
+- 422 for an unsupported language, a level outside it, or a missing parameter. The router checks
+  the pair against the injected language registry (`check_language_choice`, as in spec 003). The
+  language is checked first, so with an unsupported language the level is not looked at.
+- `language` and `level` are at most 16 characters each (security.md: every user-supplied field is
+  bounded; same limits as spec 003, amended 2026-11-29). Longer values answer 422.
 
 ## Test scenarios
 
@@ -269,6 +271,8 @@ Feature: Grammar topics API contract
         | a supported language    | a level it does not have | 422    |
         | a supported language    | no level at all          | 422    |
         | no language at all      | one of its levels        | 422    |
+        | a 17-character language | any level (ignored)      | 422    |
+        | a supported language    | a 17-character level     | 422    |
 ```
 
 The rows name values the steps take from the language registry: "a supported language" is any
