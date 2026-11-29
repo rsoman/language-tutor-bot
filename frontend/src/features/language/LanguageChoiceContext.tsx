@@ -30,6 +30,12 @@ function currentLevel(language: Language, savedLevel: string | undefined): strin
   return offered ? savedLevel : language.levels[0]?.code
 }
 
+function languageStatus(isPending: boolean, isError: boolean): LanguageStatus {
+  if (isPending) return 'loading'
+  if (isError) return 'error'
+  return 'ready'
+}
+
 /**
  * Holds the learner's language and level choice for the whole app.
  * There is no default language: until the learner picks one, `choice` is null.
@@ -43,11 +49,11 @@ export function LanguageChoiceProvider({ children }: { children: ReactNode }) {
   const closePicker = useCallback(() => setPickerOpen(false), [])
 
   const languages = query.data ?? []
-  const status: LanguageStatus = query.isPending ? 'loading' : query.isError ? 'error' : 'ready'
+  const status = languageStatus(query.isPending, query.isError)
 
   // A saved choice only counts if the backend still offers that language. A saved level it no
   // longer offers falls back to the easiest one (spec 002).
-  const language = languages.find((l) => l.code === saved?.code)
+  const language = languages.find((offered) => offered.code === saved?.code)
   const level = language && saved ? currentLevel(language, saved.level) : undefined
   const choice = language && level ? { language, level } : null
 
@@ -63,7 +69,7 @@ export function LanguageChoiceProvider({ children }: { children: ReactNode }) {
     choice,
     chooseLanguage(code) {
       // Spec 002: picking a language selects its current level, the one last chosen for it.
-      const picked = languages.find((l) => l.code === code)
+      const picked = languages.find((offered) => offered.code === code)
       const level = picked ? currentLevel(picked, saved?.levels[code]) : undefined
       if (picked && level) update(picked.code, level)
     },
