@@ -20,6 +20,8 @@ export const SegmentSchema = z.object({
 
 /** One feedback card on a learner message (D0001, D0002). Which fields are set depends on kind. */
 export const FeedbackSchema = z.object({
+  /** Unique among the cards of one turn, so each card has a stable React key. */
+  id: z.string(),
   kind: z.enum(['grammar_error', 'new_word', 'known_word', 'unclear_word']),
   original: z.string().nullable(),
   replacement: z.string().nullable(),

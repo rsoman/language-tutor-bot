@@ -120,7 +120,8 @@ land, the frontend switches to generated types (`pnpm gen:api`) and deletes `tut
 
 - `TutorMessageOut`: `text` (target language), `translation` (learner's language, may be null).
 - `FeedbackOut`: `id` is a string, unique among the cards of one turn, so the frontend can key each
-  card (React keys; owner, 2026-11-29). `kind` is one of `grammar_error`, `new_word`, `known_word`, `unclear_word`.
+  card (React keys; owner, 2026-11-29). The backend sets it after parsing the LLM output; the
+  LLM is never asked for ids. `kind` is one of `grammar_error`, `new_word`, `known_word`, `unclear_word`.
   `original`, `replacement`, `explanation` and `corrected_sentence` are each nullable; which ones
   are set depends on the kind (table above).
 - `corrected_sentence` is a list of segments, so the frontend never computes spans from character

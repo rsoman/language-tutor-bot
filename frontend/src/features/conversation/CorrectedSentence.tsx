@@ -9,6 +9,7 @@ type CorrectedSentenceProps = {
 export function CorrectedSentence({ segments, className }: CorrectedSentenceProps) {
   return (
     <p className={className}>
+      {/* Index keys are safe here: a sentence's segments never reorder and have no id. */}
       {segments.map((segment, index) =>
         segment.changed ? (
           <strong key={index}>{segment.text}</strong>
