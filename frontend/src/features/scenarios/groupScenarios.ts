@@ -1,26 +1,43 @@
-import type { Scenario } from '../../api/client'
+import type { Language, Scenario } from '../../api/client'
+
+type Level = Language['levels'][number]
 
 export type ScenarioGroups = {
   recommended: Scenario[]
   atLevel: Scenario[]
   stretch: Scenario[]
-  /** The level names of the stretch scenarios, as the API sends them. */
-  stretchLevels: string[]
+  /** The next level up, by rank, or null at the highest level. */
+  stretchLevel: string | null
   doneCount: number
 }
 
+/** The language's next level up from this one by rank (spec 002), or null at the top. */
+function nextLevelUp(level: string, levels: Level[]): string | null {
+  const current = levels.find((candidate) => candidate.code === level)
+  if (!current) return null
+  const higher = levels.filter((candidate) => candidate.rank > current.rank)
+  const sorted = [...higher].sort((first, second) => first.rank - second.rank)
+  return sorted[0]?.code ?? null
+}
+
 /**
- * Splits the flat list from the API into the page's sections. "Stretch" is any level other
- * than the learner's; which one is the server's choice (spec 005).
+ * Splits the flat list from the API into the page's sections. "Stretch" is only the next level
+ * up (spec 005), so scenarios at any other level are dropped, and a lower level is never
+ * called a stretch even if the server sends one.
  */
-export function groupScenarios(scenarios: Scenario[], level: string): ScenarioGroups {
-  const atLevel = scenarios.filter((s) => s.level === level)
-  const stretch = scenarios.filter((s) => s.level !== level)
+export function groupScenarios(
+  scenarios: Scenario[],
+  level: string,
+  levels: Level[],
+): ScenarioGroups {
+  const stretchLevel = nextLevelUp(level, levels)
+  const atLevel = scenarios.filter((scenario) => scenario.level === level)
+  const stretch = scenarios.filter((scenario) => scenario.level === stretchLevel)
   return {
-    recommended: atLevel.filter((s) => s.recommended),
+    recommended: atLevel.filter((scenario) => scenario.recommended),
     atLevel,
     stretch,
-    stretchLevels: [...new Set(stretch.map((s) => s.level))],
-    doneCount: atLevel.filter((s) => s.done).length,
+    stretchLevel,
+    doneCount: atLevel.filter((scenario) => scenario.done).length,
   }
 }

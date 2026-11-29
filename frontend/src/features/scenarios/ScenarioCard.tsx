@@ -11,12 +11,19 @@ type ScenarioCardProps = {
   onPick: (scenario: Scenario) => void
 }
 
+/** The card's badge: Done wins over Stretch, and other cards have none. */
+function badgeFor(scenario: Scenario, variant: CardVariant): 'Done' | 'Stretch' | null {
+  if (scenario.done) return 'Done'
+  if (variant === 'stretch') return 'Stretch'
+  return null
+}
+
 /**
  * One scenario as a button. The title comes first in the DOM so the button's name starts
  * with it; the badge is moved to the top right with CSS.
  */
 export function ScenarioCard({ scenario, variant, languageCode, onPick }: ScenarioCardProps) {
-  const badge = scenario.done ? 'Done' : variant === 'stretch' ? 'Stretch' : null
+  const badge = badgeFor(scenario, variant)
   return (
     <button
       type="button"
@@ -24,11 +31,9 @@ export function ScenarioCard({ scenario, variant, languageCode, onPick }: Scenar
       data-variant={variant}
       onClick={() => onPick(scenario)}
     >
-      <span className={styles.title} data-testid="scenario-title">
-        {scenario.title}
-      </span>
+      <span className={styles.title}>{scenario.title}</span>
       {badge && (
-        <span className={styles.badge} data-badge={scenario.done ? 'done' : 'stretch'}>
+        <span className={styles.badge} data-badge={badge === 'Done' ? 'done' : 'stretch'}>
           {badge}
         </span>
       )}

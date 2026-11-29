@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { ModePage } from '../features/modes/ModePage'
 import { modes } from '../features/modes/modes'
 import { ScenarioPage } from '../features/scenarios/ScenarioPage'
-import { scenarioPagePath } from '../features/scenarios/ScenarioChip'
+import { scenarioPagePath } from '../features/scenarios/paths'
 import { AppLayout } from './AppLayout'
 
 export function AppRoutes() {

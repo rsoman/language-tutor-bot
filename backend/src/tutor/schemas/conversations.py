@@ -19,8 +19,12 @@ class ConversationIn(BaseModel):
     # 16 characters fit codes from any level system, not only CEFR's two (spec 003, security.md).
     language: str = Field(max_length=16, description="Language code from GET /languages, e.g. 'xx'")
     level: str = Field(max_length=16, description="One of that language's levels")
+    # 1 to 64 characters when given (spec 005); None is a free conversation.
     scenario_id: str | None = Field(
-        default=None, description="A scenario id from GET /scenarios; none for free conversation"
+        default=None,
+        min_length=1,
+        max_length=64,
+        description="A scenario id from GET /scenarios; none for free conversation",
     )
 
 
