@@ -5,7 +5,9 @@ owner's to write, here, together with the lookup itself. Its contract is describ
 specs/004-word-help.md.
 """
 
-from pydantic import BaseModel, Field
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints
 
 
 class WordLookupIn(BaseModel):
@@ -16,4 +18,6 @@ class WordLookupIn(BaseModel):
 
     language: str = Field(description="Language code from GET /languages, e.g. 'xx'")
     level: str = Field(description="One of that language's levels")
-    query: str = Field(min_length=1, max_length=60)
+    # Surrounding spaces are stripped before the length check, so a query of only spaces is
+    # empty (422) and 60 characters with spaces around them still fit (spec 004).
+    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
