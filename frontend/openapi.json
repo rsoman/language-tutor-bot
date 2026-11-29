@@ -8,6 +8,7 @@
     "/health": {
       "get": {
         "summary": "Health",
+        "description": "Report that the app is up, and its environment.",
         "operationId": "health_health_get",
         "responses": {
           "200": {
@@ -26,6 +27,7 @@
     "/languages": {
       "get": {
         "summary": "Languages",
+        "description": "List each language with its levels and their difficulty ranks, easiest first.",
         "operationId": "languages_languages_get",
         "responses": {
           "200": {
@@ -64,7 +66,8 @@
           "status",
           "environment"
         ],
-        "title": "HealthResponse"
+        "title": "HealthResponse",
+        "description": "Whether the app is up, and which environment it runs in."
       },
       "LanguageOut": {
         "properties": {
@@ -100,7 +103,8 @@
           "level_system",
           "levels"
         ],
-        "title": "LanguageOut"
+        "title": "LanguageOut",
+        "description": "A language the learner can practise, with its levels easiest first."
       },
       "LevelOut": {
         "properties": {
@@ -118,7 +122,8 @@
           "code",
           "rank"
         ],
-        "title": "LevelOut"
+        "title": "LevelOut",
+        "description": "One level of a language, with its difficulty rank."
       }
     }
   }

@@ -2,7 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tutor.languages import LanguageProfile, LevelSystem, get_language
-from tutor.main import create_app, get_language_registry
+from tutor.main import create_app
+from tutor.routers.languages import get_language_registry
 
 # A made-up language and level system, so no real one is named in tests (root CLAUDE.md rule 7).
 SCALE = LevelSystem(name="TestScale", levels=("L1", "L2", "L3"))

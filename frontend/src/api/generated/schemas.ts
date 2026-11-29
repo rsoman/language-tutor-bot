@@ -7,15 +7,17 @@
 import * as zod from 'zod';
 
 /**
+ * Report that the app is up, and its environment.
  * @summary Health
  */
 export const HealthHealthGetResponse = zod.object({
   "status": zod.string(),
   "environment": zod.string()
-})
+}).describe('Whether the app is up, and which environment it runs in.')
 
 
 /**
+ * List each language with its levels and their difficulty ranks, easiest first.
  * @summary Languages
  */
 export const LanguagesLanguagesGetResponseItem = zod.object({
@@ -26,6 +28,6 @@ export const LanguagesLanguagesGetResponseItem = zod.object({
   "levels": zod.array(zod.object({
   "code": zod.string(),
   "rank": zod.int()
-}))
-})
+}).describe('One level of a language, with its difficulty rank.'))
+}).describe('A language the learner can practise, with its levels easiest first.')
 export const LanguagesLanguagesGetResponse = zod.array(LanguagesLanguagesGetResponseItem)
