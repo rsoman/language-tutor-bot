@@ -91,7 +91,14 @@ export type FakeApi = {
   receivedMessages: string[]
   /** Word lookups: query -> word. Anything else answers 404. */
   dictionary: Record<string, FakeWord>
+  /** The scenarios /api/scenarios answers with, whatever the level. */
   scenarios: FakeScenario[]
+  /** Answers for one level only, in place of `scenarios`. */
+  scenariosByLevel: Record<string, FakeScenario[]>
+  /** How many of the next /api/scenarios requests should fail with a 500. */
+  scenarioFailuresLeft: number
+  /** When true, /api/scenarios does not answer until the scenario ends. */
+  slowScenarios: boolean
   /** The scenario_id of every POST /api/conversations, in order (null for none). */
   conversationScenarios: (string | null)[]
   /** How many of the next word lookups should fail with a 500. */
@@ -126,6 +133,9 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         receivedMessages: [],
         dictionary: {},
         scenarios: [],
+        scenariosByLevel: {},
+        scenarioFailuresLeft: 0,
+        slowScenarios: false,
         conversationScenarios: [],
         lookupFailuresLeft: 0,
         slowQueries: [],
@@ -229,7 +239,18 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         })
       })
       await page.route('**/api/scenarios?*', async (route) => {
-        await route.fulfill({ json: api.scenarios })
+        if (api.slowScenarios) {
+          await slowDone
+          await route.abort().catch(() => {})
+          return
+        }
+        if (api.scenarioFailuresLeft > 0) {
+          api.scenarioFailuresLeft -= 1
+          await route.fulfill({ status: 500, body: 'fake failure' })
+          return
+        }
+        const level = new URL(route.request().url()).searchParams.get('level') ?? ''
+        await route.fulfill({ json: api.scenariosByLevel[level] ?? api.scenarios })
       })
       await use(api)
       releaseSlow()
