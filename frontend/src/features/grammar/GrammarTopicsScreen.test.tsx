@@ -67,6 +67,19 @@ describe('GrammarTopicsScreen', () => {
     ).not.toBeChecked()
   })
 
+  test('without a chosen language the prompt shows and no topics are requested', async () => {
+    let requested = false
+    server.use(
+      http.get('*/api/grammar/topics', () => {
+        requested = true
+        return HttpResponse.json([])
+      }),
+    )
+    renderApp('/grammar')
+    expect(await screen.findByText('Choose the language you want to practise')).toBeInTheDocument()
+    expect(requested).toBe(false)
+  })
+
   test('a lesson link leads to a not-built-yet page with a way back', async () => {
     openGrammar('/grammar/topics/g-1/lesson')
     expect(await screen.findByRole('heading', { name: 'Lesson' })).toBeInTheDocument()

@@ -33,6 +33,7 @@ function GrammarTopics({ language, level }: GrammarTopicsProps) {
   const list = topics.data ?? []
   // In list order, so the test address is stable whatever order the boxes were ticked in.
   const tickedIds = list.filter((topic) => ticked.has(topic.id)).map((topic) => topic.id)
+  const passedIds = list.filter((topic) => topic.passed).map((topic) => topic.id)
 
   return (
     <div className={styles.screen}>
@@ -51,13 +52,16 @@ function GrammarTopics({ language, level }: GrammarTopicsProps) {
         </div>
       )}
 
-      {topics.data && (
+      {topics.data && list.length === 0 && (
+        <p className={styles.status}>{`No grammar topics for ${level} yet.`}</p>
+      )}
+
+      {topics.data && list.length > 0 && (
         <>
           <ComboTestBar
             tickedIds={tickedIds}
-            onSelectPassed={() =>
-              setTicked(new Set(list.filter((topic) => topic.passed).map((topic) => topic.id)))
-            }
+            canSelectPassed={passedIds.length > 0}
+            onSelectPassed={() => setTicked(new Set(passedIds))}
             onClear={() => setTicked(new Set())}
           />
           <ul className={styles.list} aria-label="Grammar topics">

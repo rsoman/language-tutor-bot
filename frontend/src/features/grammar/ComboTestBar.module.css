@@ -62,6 +62,7 @@
   color: var(--color-on-primary);
 }
 
+.secondary:disabled,
 .primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;

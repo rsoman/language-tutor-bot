@@ -111,7 +111,12 @@ export type FakeApi = {
   receivedQueries: string[]
   /** The queries the fake dictionary has answered, in the order it answered them. */
   answeredQueries: string[]
-  grammarTopics: FakeGrammarTopic[]
+  /** Grammar topics by language code. A language not listed has none. */
+  grammarTopics: Record<string, FakeGrammarTopic[]>
+  /** How many of the next grammar topics requests should fail with a 500. */
+  grammarFailuresLeft: number
+  /** When true, grammar topics requests do not answer until the scenario ends. */
+  slowGrammar: boolean
   /** When true, /api/languages answers with JSON of the wrong shape. */
   wrongShape: boolean
   /** When true, /api/languages does not answer until the scenario ends. */
@@ -141,7 +146,9 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         slowQueries: [],
         receivedQueries: [],
         answeredQueries: [],
-        grammarTopics: [],
+        grammarTopics: {},
+        grammarFailuresLeft: 0,
+        slowGrammar: false,
         wrongShape: false,
         slow: false,
       }
@@ -243,7 +250,18 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         await route.fulfill({ json: api.scenarios })
       })
       await page.route('**/api/grammar/topics?*', async (route) => {
-        await route.fulfill({ json: api.grammarTopics })
+        if (api.slowGrammar) {
+          await slowDone
+          await route.abort().catch(() => {})
+          return
+        }
+        if (api.grammarFailuresLeft > 0) {
+          api.grammarFailuresLeft -= 1
+          await route.fulfill({ status: 500, body: 'fake failure' })
+          return
+        }
+        const language = new URL(route.request().url()).searchParams.get('language') ?? ''
+        await route.fulfill({ json: api.grammarTopics[language] ?? [] })
       })
       await use(api)
       releaseSlow()

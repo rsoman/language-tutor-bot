@@ -7,6 +7,8 @@ import { comboTestPath } from './grammarPaths'
 type ComboTestBarProps = {
   /** The ticked topics, in list order. */
   tickedIds: string[]
+  /** False when no topic is passed, so "Select all passed" has nothing to tick. */
+  canSelectPassed: boolean
   onSelectPassed: () => void
   onClear: () => void
 }
@@ -15,7 +17,17 @@ type ComboTestBarProps = {
  * The combination test panel. On phones it becomes a bar pinned above the tab bar, and only
  * the buttons show (the heading stays for screen readers).
  */
-export function ComboTestBar({ tickedIds, onSelectPassed, onClear }: ComboTestBarProps) {
+/** "1 topic", "2 topics". */
+function topicCount(count: number): string {
+  return count === 1 ? '1 topic' : `${count} topics`
+}
+
+export function ComboTestBar({
+  tickedIds,
+  canSelectPassed,
+  onSelectPassed,
+  onClear,
+}: ComboTestBarProps) {
   const headingId = useId()
   const count = tickedIds.length
   return (
@@ -29,7 +41,12 @@ export function ComboTestBar({ tickedIds, onSelectPassed, onClear }: ComboTestBa
         </p>
       </div>
       <div className={styles.actions}>
-        <button type="button" className={styles.secondary} onClick={onSelectPassed}>
+        <button
+          type="button"
+          className={styles.secondary}
+          onClick={onSelectPassed}
+          disabled={!canSelectPassed}
+        >
           Select all passed
         </button>
         <button type="button" className={styles.secondary} onClick={onClear}>
@@ -37,7 +54,7 @@ export function ComboTestBar({ tickedIds, onSelectPassed, onClear }: ComboTestBa
         </button>
         {count > 0 ? (
           <Link to={comboTestPath(tickedIds)} className={styles.primary} data-testid="combo-action">
-            {`Start test · ${count} ${count === 1 ? 'topic' : 'topics'}`}
+            {`Start test · ${topicCount(count)}`}
           </Link>
         ) : (
           <button type="button" className={styles.primary} disabled data-testid="combo-action">

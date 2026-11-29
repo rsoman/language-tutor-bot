@@ -271,6 +271,8 @@ Feature: Grammar topics API contract
         | a supported language    | a level it does not have | 422    |
         | a supported language    | no level at all          | 422    |
         | no language at all      | one of its levels        | 422    |
+        | a 17-character language | any level (ignored)      | 422    |
+        | a supported language    | a 17-character level     | 422    |
 ```
 
 The rows name values the steps take from the language registry: "a supported language" is any

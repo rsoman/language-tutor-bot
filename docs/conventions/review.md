@@ -25,7 +25,8 @@ Load only the files the diff touches: `python.md` and `architecture.md` for `bac
 
 1. **Spec match.** Every acceptance criterion and spec detail (contract, fields, errors, copy) is
    implemented, and nothing outside the spec's scope was added. List each criterion with the test
-   that covers it.
+   that covers it. Check against the spec as approved on `main` (its spec-only PR), not a copy in
+   the code PR: if the PR's copy differs from `main`, that is a blocking finding.
 2. **Functional verification.** The code does what the scenarios say, including negative and edge
    cases. Look for wrong conditions, missing error handling, off-by-one, race conditions.
 3. **Technical verification.** Layering, schema consistency, anti-patterns (`architecture.md`),

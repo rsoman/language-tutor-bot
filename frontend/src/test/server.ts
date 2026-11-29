@@ -20,7 +20,7 @@ export const fakeScenarios = [
   },
 ]
 
-export const fakeGrammarTopics = [
+const fakeGrammarTopics = [
   {
     id: 'g-1',
     title: 'Topic one',

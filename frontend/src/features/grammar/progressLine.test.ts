@@ -5,6 +5,12 @@ describe('progressLine', () => {
     expect(progressLine({ times_learned: 0, best_score: null })).toBe('Not started')
   })
 
+  test('a topic tested but never learned shows its score', () => {
+    expect(progressLine({ times_learned: 0, best_score: { correct: 9, total: 10 } })).toBe(
+      'Not learned yet · best test 9/10',
+    )
+  })
+
   test('a learned topic without a test', () => {
     expect(progressLine({ times_learned: 3, best_score: null })).toBe('Learned 3× · no test yet')
   })
