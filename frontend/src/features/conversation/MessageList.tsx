@@ -58,8 +58,8 @@ export function MessageList({ items, languageCode, tutorTyping, onResend }: Mess
                   </button>
                 </p>
               )}
-              {item.feedback.map((feedback, index) => (
-                <FeedbackCard key={index} feedback={feedback} />
+              {item.feedback.map((feedback) => (
+                <FeedbackCard key={feedback.id} feedback={feedback} />
               ))}
             </li>
           ),
