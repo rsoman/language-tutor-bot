@@ -1,0 +1,28 @@
+"""Request models for the conversation API (spec 003, API contract).
+
+Claude-generated boilerplate. The response models are the tutor's LLM output (the opening and
+reply messages and the feedback cards), so the owner writes them, here, together with the
+conversation logic. Their contract is described in specs/003-conversation-chat.md.
+"""
+
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints
+
+from tutor.schemas.language_level import LanguageLevelIn
+
+
+class ConversationIn(LanguageLevelIn):
+    """Starts a conversation in one language at one of its levels."""
+
+    scenario_id: str | None = Field(
+        default=None, description="A scenario id from GET /scenarios; none for free conversation"
+    )
+
+
+class TurnIn(BaseModel):
+    """The learner's message in one turn of a conversation."""
+
+    # Surrounding spaces are stripped before the length check, so a message of only
+    # spaces is empty (422) and 500 characters with spaces around them still fit (spec 003).
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
