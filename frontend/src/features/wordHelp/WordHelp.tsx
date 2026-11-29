@@ -54,7 +54,7 @@ export function WordHelp({ languageCode, level, onInsert, canInsert }: WordHelpP
     // submit that form and send the message.
     if (event.key === 'Enter') {
       event.preventDefault()
-      void run(query)
+      run(query)
     }
   }
 
@@ -129,7 +129,7 @@ export function WordHelp({ languageCode, level, onInsert, canInsert }: WordHelpP
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={onInputKeyDown}
               />
-              <button type="button" className={styles.lookUp} onClick={() => void run(query)}>
+              <button type="button" className={styles.lookUp} onClick={() => run(query)}>
                 Look up
               </button>
             </div>
@@ -144,11 +144,7 @@ export function WordHelp({ languageCode, level, onInsert, canInsert }: WordHelpP
               <div className={styles.failed}>
                 <p className={styles.message}>Couldn't look that up.</p>
                 {/* Repeats the failed word, even if the input changed since (spec 004). */}
-                <button
-                  type="button"
-                  className={styles.retry}
-                  onClick={() => void run(lookup.query)}
-                >
+                <button type="button" className={styles.retry} onClick={() => run(lookup.query)}>
                   Try again
                 </button>
               </div>

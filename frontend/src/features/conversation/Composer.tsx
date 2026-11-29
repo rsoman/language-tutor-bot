@@ -38,6 +38,8 @@ export function Composer({ onSend, disabled, languageCode, level }: ComposerProp
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    // Spec 003: with an input method, Enter first finishes the word being composed.
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       submit()

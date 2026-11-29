@@ -1,10 +1,17 @@
+import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { useEffect } from 'react'
+import { useEffect, type ReactElement } from 'react'
 
+import { createQueryClient } from '../../app/queryClient'
 import { server } from '../../test/server'
 import { ConversationProvider, useConversation } from './ConversationContext'
 import { conversationId } from '../../test/conversationIds'
+
+/** The provider sends its requests through TanStack Query, so it needs a QueryClient. */
+function renderWithQueryClient(ui: ReactElement) {
+  return render(<QueryClientProvider client={createQueryClient()}>{ui}</QueryClientProvider>)
+}
 
 type Controls = { current: ReturnType<typeof useConversation> | null }
 
@@ -35,7 +42,7 @@ describe('ConversationProvider', () => {
   test('a late failure from an older start does not fail a newer start for the same level', async () => {
     const pending = holdStartRequests()
     const controls: Controls = { current: null }
-    render(
+    renderWithQueryClient(
       <ConversationProvider>
         <Probe onRender={(value) => (controls.current = value)} />
       </ConversationProvider>,
@@ -58,7 +65,7 @@ describe('ConversationProvider', () => {
   test('a late success from an older start does not replace a newer start for the same level', async () => {
     const pending = holdStartRequests()
     const controls: Controls = { current: null }
-    render(
+    renderWithQueryClient(
       <ConversationProvider>
         <Probe onRender={(value) => (controls.current = value)} />
       </ConversationProvider>,
@@ -100,7 +107,7 @@ describe('ConversationProvider', () => {
       ),
     )
     const controls: Controls = { current: null }
-    render(
+    renderWithQueryClient(
       <ConversationProvider>
         <Probe onRender={(value) => (controls.current = value)} />
       </ConversationProvider>,

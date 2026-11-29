@@ -2,11 +2,18 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 
+import { QueryClientProvider } from '@tanstack/react-query'
+
+import { createQueryClient } from '../../app/queryClient'
 import { server } from '../../test/server'
 import { WordHelp } from './WordHelp'
 
 function renderWordHelp(onInsert = vi.fn(), canInsert = () => true) {
-  render(<WordHelp languageCode="xx" level="L1" onInsert={onInsert} canInsert={canInsert} />)
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <WordHelp languageCode="xx" level="L1" onInsert={onInsert} canInsert={canInsert} />
+    </QueryClientProvider>,
+  )
   return onInsert
 }
 

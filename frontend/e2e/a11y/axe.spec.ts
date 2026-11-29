@@ -31,6 +31,7 @@ const sentence = [
 // One card of each kind, so axe checks them all (spec 003).
 const allFeedbackKinds = [
   {
+    id: 'f-1',
     kind: 'grammar_error',
     original: 'bad part',
     replacement: 'good part',
@@ -38,6 +39,7 @@ const allFeedbackKinds = [
     corrected_sentence: sentence,
   },
   {
+    id: 'f-2',
     kind: 'new_word',
     original: 'word',
     replacement: 'good part',
@@ -45,6 +47,7 @@ const allFeedbackKinds = [
     corrected_sentence: sentence,
   },
   {
+    id: 'f-3',
     kind: 'known_word',
     original: 'word',
     replacement: 'good part',
@@ -52,6 +55,7 @@ const allFeedbackKinds = [
     corrected_sentence: sentence,
   },
   {
+    id: 'f-4',
     kind: 'unclear_word',
     original: null,
     replacement: null,

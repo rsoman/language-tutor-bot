@@ -44,6 +44,7 @@ export type FakeTutorMessage = { text: string; translation: string | null }
 export type FakeSegment = { text: string; changed: boolean }
 
 export type FakeFeedback = {
+  id: string
   kind: 'grammar_error' | 'new_word' | 'known_word' | 'unclear_word'
   original: string | null
   replacement: string | null
