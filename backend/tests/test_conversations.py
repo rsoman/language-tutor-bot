@@ -7,6 +7,10 @@ the made-up registry in conftest.py, so no real language is named (root CLAUDE.m
 
 from fastapi.testclient import TestClient
 
+# Conversation ids are UUIDs (spec 003).
+CONVERSATION_ID = "3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90"
+TURNS_URL = f"/conversations/{CONVERSATION_ID}/turns"
+
 # Not in the made-up registry, and not a real language code (ISO 639 reserves qaa-qtz).
 UNSUPPORTED_LANGUAGE = "qzz"
 
@@ -41,17 +45,17 @@ def test_start_conversation_rejects_level_the_language_does_not_offer(
 
 
 def test_turn_rejects_empty_message(fake_registry_client: TestClient) -> None:
-    resp = fake_registry_client.post("/conversations/c-1/turns", json={"message": ""})
+    resp = fake_registry_client.post(TURNS_URL, json={"message": ""})
     assert resp.status_code == 422
 
 
 def test_turn_rejects_message_over_500_characters(fake_registry_client: TestClient) -> None:
-    resp = fake_registry_client.post("/conversations/c-1/turns", json={"message": "a" * 501})
+    resp = fake_registry_client.post(TURNS_URL, json={"message": "a" * 501})
     assert resp.status_code == 422
 
 
 def test_turn_is_not_implemented_yet(fake_registry_client: TestClient) -> None:
-    resp = fake_registry_client.post("/conversations/c-1/turns", json={"message": "hello"})
+    resp = fake_registry_client.post(TURNS_URL, json={"message": "hello"})
     assert resp.status_code == 501
 
 
@@ -62,7 +66,7 @@ def test_openapi_lists_the_request_models(fake_registry_client: TestClient) -> N
 
 
 def test_turn_rejects_message_of_only_spaces(fake_registry_client: TestClient) -> None:
-    resp = fake_registry_client.post("/conversations/c-1/turns", json={"message": "     "})
+    resp = fake_registry_client.post(TURNS_URL, json={"message": "     "})
     assert resp.status_code == 422
 
 
@@ -70,5 +74,26 @@ def test_turn_strips_surrounding_spaces_before_the_length_check(
     fake_registry_client: TestClient,
 ) -> None:
     body = {"message": "  " + "a" * 500 + "  "}
-    resp = fake_registry_client.post("/conversations/c-1/turns", json=body)
+    resp = fake_registry_client.post(TURNS_URL, json=body)
     assert resp.status_code == 501
+
+
+def test_start_conversation_rejects_language_over_16_characters(
+    fake_registry_client: TestClient,
+) -> None:
+    resp = fake_registry_client.post("/conversations", json={"language": "x" * 17, "level": "L1"})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "string_too_long"
+
+
+def test_start_conversation_rejects_level_over_16_characters(
+    fake_registry_client: TestClient,
+) -> None:
+    resp = fake_registry_client.post("/conversations", json={"language": "xx", "level": "L" * 17})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["type"] == "string_too_long"
+
+
+def test_turn_rejects_conversation_id_that_is_not_a_uuid(fake_registry_client: TestClient) -> None:
+    resp = fake_registry_client.post("/conversations/c-1/turns", json={"message": "hello"})
+    assert resp.status_code == 422

@@ -16,8 +16,9 @@ class ConversationIn(BaseModel):
     # Plain data: the router checks the pair against the injected language registry
     # (tutor.languages.check_language_choice), so tests can use a made-up one.
 
-    language: str = Field(description="Language code from GET /languages, e.g. 'xx'")
-    level: str = Field(description="One of that language's levels")
+    # 16 characters fit codes from any level system, not only CEFR's two (spec 003, security.md).
+    language: str = Field(max_length=16, description="Language code from GET /languages, e.g. 'xx'")
+    level: str = Field(max_length=16, description="One of that language's levels")
 
 
 class TurnIn(BaseModel):

@@ -102,6 +102,7 @@
             "required": true,
             "schema": {
               "type": "string",
+              "format": "uuid",
               "title": "Conversation Id"
             }
           }
@@ -210,11 +211,13 @@
         "properties": {
           "language": {
             "type": "string",
+            "maxLength": 16,
             "title": "Language",
             "description": "Language code from GET /languages, e.g. 'xx'"
           },
           "level": {
             "type": "string",
+            "maxLength": 16,
             "title": "Level",
             "description": "One of that language's levels"
           }
