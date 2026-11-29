@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 
 import { ApiError, lookupWord, type Word } from '../../api/client'
 
@@ -10,29 +10,39 @@ export type Lookup =
   | { status: 'failed'; query: string }
 
 /**
- * Looks up one word at a time for word help (spec 004). The input is trimmed, and an empty
- * input sends nothing. A slow answer for an earlier word never replaces a newer one.
+ * Looks up one word at a time for word help (spec 004), through TanStack Query (react.md).
+ * The input is trimmed, and an empty input sends nothing. The mutation's state follows only its
+ * latest call, so a slow answer for an earlier word never replaces a newer one.
  */
 export function useWordLookup(languageCode: string, level: string) {
-  const [lookup, setLookup] = useState<Lookup>({ status: 'idle' })
-  // Counts lookups, so a slow answer for an earlier word cannot replace the newest one.
-  const latestLookup = useRef(0)
+  const mutation = useMutation({
+    mutationFn: (query: string) => lookupWord(languageCode, level, query),
+  })
 
-  async function run(input: string) {
+  function run(input: string) {
     const word = input.trim()
     if (word === '') return
-    latestLookup.current += 1
-    const request = latestLookup.current
-    setLookup({ status: 'loading' })
-    try {
-      const found = await lookupWord(languageCode, level, word)
-      if (request === latestLookup.current) setLookup({ status: 'found', word: found })
-    } catch (error) {
-      if (request !== latestLookup.current) return
-      const notFound = error instanceof ApiError && error.status === 404
-      setLookup(notFound ? { status: 'notFound', query: word } : { status: 'failed', query: word })
-    }
+    mutation.mutate(word)
   }
 
-  return { lookup, run }
+  return { lookup: toLookup(mutation), run }
+}
+
+type LookupMutation = {
+  status: 'idle' | 'pending' | 'success' | 'error'
+  data: Word | undefined
+  error: Error | null
+  variables: string | undefined
+}
+
+/** The mutation's state as the panel shows it: a 404 is "no match", any other error a failure. */
+function toLookup({ status, data, error, variables }: LookupMutation): Lookup {
+  const query = variables ?? ''
+  if (status === 'pending') return { status: 'loading' }
+  if (status === 'success' && data) return { status: 'found', word: data }
+  if (status === 'error') {
+    const notFound = error instanceof ApiError && error.status === 404
+    return notFound ? { status: 'notFound', query } : { status: 'failed', query }
+  }
+  return { status: 'idle' }
 }
