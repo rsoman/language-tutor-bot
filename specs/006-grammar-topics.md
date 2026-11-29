@@ -1,6 +1,6 @@
 # 006: Grammar topics (frontend, with the API contract stub)
 
-- **Status:** draft (scenarios for the owner's approval in a spec-only PR, 2026-11-28; code in PR #7)
+- **Status:** approved (owner, PR #19, 2026-11-28; amended in PR #28); code in PR #7
 - **Owner:** Claude-generated (frontend, Pydantic models, a router that answers 501). The topic list,
   progress tracking and the pass mark are hand-written by Ravi.
 - **Phase:** 1
@@ -286,6 +286,7 @@ Backend criteria (pytest, `backend/tests/test_grammar.py`):
 
 - [ ] `GET /grammar/topics` with a supported language and level answers 501 with
       `{"detail": "Grammar topics are not written yet"}`; an unsupported language or level answers 422.
+- [ ] `GET /grammar/topics` with a `language` or `level` over 16 characters answers 422.
 - [ ] The OpenAPI schema lists `GrammarTopicOut` with `best_score` nullable.
 - [ ] The ADR 0005 guard test covers these routes: each answers 501 to valid input while it is on the public allowlist.
 
