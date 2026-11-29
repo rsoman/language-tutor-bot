@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 
-import { ApiError, lookupWord, type Word } from '../../api/client'
+import type { Word } from '../../api/client'
+import { useWordLookup } from './useWordLookup'
 import styles from './WordHelp.module.css'
 
 type WordHelpProps = {
@@ -8,28 +9,22 @@ type WordHelpProps = {
   level: string
   /** Called with the found word when the learner inserts it into their message. */
   onInsert: (headword: string) => void
+  /** Whether the word still fits in the message (its 500-character limit, spec 003). */
+  canInsert: (headword: string) => boolean
 }
-
-type Lookup =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'found'; word: Word }
-  | { status: 'notFound'; query: string }
-  | { status: 'failed' }
 
 /**
  * The lightbulb button and the "Word help" panel: look up a word before sending a message.
  * A popover on bigger screens, a bottom sheet on phones (CSS).
  */
-export function WordHelp({ languageCode, level, onInsert }: WordHelpProps) {
+export function WordHelp({ languageCode, level, onInsert, canInsert }: WordHelpProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [lookup, setLookup] = useState<Lookup>({ status: 'idle' })
+  const { lookup, run } = useWordLookup(languageCode, level)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const inputId = useId()
-  // Counts lookups, so a slow answer for an earlier word cannot replace the newest one.
-  const latestLookup = useRef(0)
+  const titleId = useId()
 
   // Focus the input when the panel opens.
   useEffect(() => {
@@ -54,28 +49,12 @@ export function WordHelp({ languageCode, level, onInsert }: WordHelpProps) {
     buttonRef.current?.focus()
   }
 
-  async function runLookup() {
-    const word = query.trim()
-    if (word === '') return
-    latestLookup.current += 1
-    const request = latestLookup.current
-    setLookup({ status: 'loading' })
-    try {
-      const found = await lookupWord(languageCode, level, word)
-      if (request === latestLookup.current) setLookup({ status: 'found', word: found })
-    } catch (error) {
-      if (request !== latestLookup.current) return
-      const notFound = error instanceof ApiError && error.status === 404
-      setLookup(notFound ? { status: 'notFound', query: word } : { status: 'failed' })
-    }
-  }
-
   function onInputKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     // The panel sits inside the message form. Without preventDefault, Enter here would
     // submit that form and send the message.
     if (event.key === 'Enter') {
       event.preventDefault()
-      void runLookup()
+      void run(query)
     }
   }
 
@@ -110,9 +89,11 @@ export function WordHelp({ languageCode, level, onInsert }: WordHelpProps) {
       </button>
 
       {open && (
-        <div role="dialog" aria-label="Word help" className={styles.panel}>
+        <div role="dialog" aria-labelledby={titleId} className={styles.panel}>
           <div className={styles.top}>
-            <h2 className={styles.title}>Word help</h2>
+            <h2 id={titleId} className={styles.title}>
+              Word help
+            </h2>
             <button
               type="button"
               className={styles.close}
@@ -148,7 +129,7 @@ export function WordHelp({ languageCode, level, onInsert }: WordHelpProps) {
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={onInputKeyDown}
               />
-              <button type="button" className={styles.lookUp} onClick={() => void runLookup()}>
+              <button type="button" className={styles.lookUp} onClick={() => void run(query)}>
                 Look up
               </button>
             </div>
@@ -160,15 +141,25 @@ export function WordHelp({ languageCode, level, onInsert }: WordHelpProps) {
               <p className={styles.message}>No match for "{lookup.query}".</p>
             )}
             {lookup.status === 'failed' && (
-              <p className={styles.message}>
-                Couldn't look that up.{' '}
-                <button type="button" className={styles.retry} onClick={() => void runLookup()}>
+              <div className={styles.failed}>
+                <p className={styles.message}>Couldn't look that up.</p>
+                {/* Repeats the failed word, even if the input changed since (spec 004). */}
+                <button
+                  type="button"
+                  className={styles.retry}
+                  onClick={() => void run(lookup.query)}
+                >
                   Try again
                 </button>
-              </p>
+              </div>
             )}
             {lookup.status === 'found' && (
-              <WordResult word={lookup.word} languageCode={languageCode} onInsert={insert} />
+              <WordResult
+                word={lookup.word}
+                languageCode={languageCode}
+                fits={canInsert(lookup.word.headword)}
+                onInsert={insert}
+              />
             )}
           </div>
         </div>
@@ -180,16 +171,18 @@ export function WordHelp({ languageCode, level, onInsert }: WordHelpProps) {
 type WordResultProps = {
   word: Word
   languageCode: string
+  /** False when the word would push the message past its limit. */
+  fits: boolean
   onInsert: (headword: string) => void
 }
 
 /** The found word, its features (D0003) and an example sentence. */
-function WordResult({ word, languageCode, onInsert }: WordResultProps) {
+function WordResult({ word, languageCode, fits, onInsert }: WordResultProps) {
   const featureLine = [
     word.part_of_speech,
     ...word.features.map((feature) => `${feature.name}: ${feature.value}`),
   ].join(' · ')
-  const example = word.example ?? null
+  const example = word.example
 
   return (
     <>
@@ -207,7 +200,13 @@ function WordResult({ word, languageCode, onInsert }: WordResultProps) {
           </>
         )}
       </div>
-      <button type="button" className={styles.insert} onClick={() => onInsert(word.headword)}>
+      {!fits && <p className={styles.message}>Your message is too long to add this word.</p>}
+      <button
+        type="button"
+        className={styles.insert}
+        disabled={!fits}
+        onClick={() => onInsert(word.headword)}
+      >
         Insert into my message
       </button>
     </>

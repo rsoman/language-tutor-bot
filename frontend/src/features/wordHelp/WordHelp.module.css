@@ -22,7 +22,8 @@
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(56px + env(safe-area-inset-bottom));
+  /* The tab bar is 56px of tabs plus its 1px top border (ModeTabs.module.css). */
+  bottom: calc(57px + env(safe-area-inset-bottom));
   z-index: 30;
   padding: 18px var(--space-4);
   border-radius: 16px 16px 0 0;
@@ -99,6 +100,13 @@
   color: var(--color-muted);
 }
 
+.failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
 .retry {
   min-height: var(--touch-target);
   border: none;
@@ -158,4 +166,9 @@
     border: 1px solid var(--color-line);
     box-shadow: 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
   }
+}
+
+.insert:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

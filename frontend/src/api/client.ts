@@ -6,7 +6,10 @@
 // backend models exist. They are parsed the same way.
 import type { z } from 'zod'
 
-import { LanguagesLanguagesGetResponse } from './generated/schemas'
+import {
+  LanguagesLanguagesGetResponse,
+  LookupWordWordsLookupGetQueryParams,
+} from './generated/schemas'
 import {
   ConversationSchema,
   TurnSchema,
@@ -69,6 +72,8 @@ export async function sendTurn(conversationId: string, message: string): Promise
 }
 
 export async function lookupWord(language: string, level: string, query: string): Promise<Word> {
-  const params = new URLSearchParams({ language, level, query })
+  // The generated schema holds the backend's limits, so a request it would reject is not sent.
+  const checked = LookupWordWordsLookupGetQueryParams.parse({ language, level, query })
+  const params = new URLSearchParams(checked)
   return WordSchema.parse(await getJson(`/words/lookup?${params.toString()}`))
 }
