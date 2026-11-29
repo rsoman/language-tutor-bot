@@ -1,12 +1,7 @@
 import { createContext, useCallback, useContext, useReducer, useRef, type ReactNode } from 'react'
 
 import { sendTurn, startConversation } from '../../api/client'
-import {
-  conversationReducer,
-  initialState,
-  newItemId,
-  type ConversationState,
-} from './conversationState'
+import { conversationReducer, initialState, type ConversationState } from './conversationState'
 
 type ConversationValue = {
   state: ConversationState
@@ -32,29 +27,40 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
   // Counts start requests, so an answer from an older request is ignored even when the
   // learner has come back to the same language and level in the meantime.
   const latestStart = useRef(0)
+  // Item ids are made here, not in the reducer, so the reducer stays pure.
+  const lastItemId = useRef(0)
 
-  const start = useCallback(async (language: string, level: string) => {
-    const key = `${language}:${level}`
-    latestStart.current += 1
-    const request = latestStart.current
-    currentKey.current = key
-    conversationId.current = null
-    dispatch({ type: 'start', key })
-    try {
-      const conversation = await startConversation(language, level)
-      if (request !== latestStart.current) return
-      conversationId.current = conversation.id
-      dispatch({
-        type: 'started',
-        key,
-        conversationId: conversation.id,
-        opening: conversation.opening,
-      })
-    } catch {
-      if (request !== latestStart.current) return
-      dispatch({ type: 'startFailed', key })
-    }
+  const nextItemId = useCallback(() => {
+    lastItemId.current += 1
+    return `item-${lastItemId.current}`
   }, [])
+
+  const start = useCallback(
+    async (language: string, level: string) => {
+      const key = `${language}:${level}`
+      latestStart.current += 1
+      const request = latestStart.current
+      currentKey.current = key
+      conversationId.current = null
+      dispatch({ type: 'start', key })
+      try {
+        const conversation = await startConversation(language, level)
+        if (request !== latestStart.current) return
+        conversationId.current = conversation.id
+        dispatch({
+          type: 'started',
+          key,
+          conversationId: conversation.id,
+          openingId: nextItemId(),
+          opening: conversation.opening,
+        })
+      } catch {
+        if (request !== latestStart.current) return
+        dispatch({ type: 'startFailed', key })
+      }
+    },
+    [nextItemId],
+  )
 
   // Stable, so the screen's effect that calls it runs only when the language or level changes.
   const ensureStarted = useCallback(
@@ -75,6 +81,7 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
         key,
         conversationId: id,
         itemId,
+        replyId: nextItemId(),
         feedback: turn.feedback,
         reply: turn.reply,
       })
@@ -92,7 +99,7 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
     send(text) {
       const key = currentKey.current
       if (!key) return
-      const itemId = newItemId()
+      const itemId = nextItemId()
       dispatch({ type: 'send', key, itemId, text })
       void deliver(itemId, text)
     },
