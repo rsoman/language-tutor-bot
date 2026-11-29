@@ -98,7 +98,7 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
     },
     resend(itemId) {
       const key = currentKey.current
-      const item = state.items.find((i) => i.id === itemId)
+      const item = state.items.find((item) => item.id === itemId)
       if (!key || !item || item.role !== 'learner') return
       dispatch({ type: 'resend', key, itemId })
       void deliver(itemId, item.text)

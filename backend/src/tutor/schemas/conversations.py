@@ -11,11 +11,10 @@ from pydantic import BaseModel, Field, StringConstraints
 
 
 class ConversationIn(BaseModel):
-    """Starts a conversation in one language at one of its levels.
+    """Starts a conversation in one language at one of its levels."""
 
-    Plain data. The router checks the pair against the language registry, so tests can use a
-    made-up registry (tutor.languages.check_language_choice).
-    """
+    # Plain data: the router checks the pair against the injected language registry
+    # (tutor.languages.check_language_choice), so tests can use a made-up one.
 
     language: str = Field(description="Language code from GET /languages, e.g. 'xx'")
     level: str = Field(description="One of that language's levels")
