@@ -13,6 +13,8 @@ scenarios("003-conversation-chat.feature")
 
 # A code that is not in the registry. Not a real language code (ISO 639 reserves qaa-qtz).
 UNSUPPORTED_LANGUAGE = "qzz"
+# Conversation ids are UUIDs (spec 003).
+CONVERSATION_ID = "3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90"
 
 
 def _language(phrase: str) -> str:
@@ -20,6 +22,8 @@ def _language(phrase: str) -> str:
         return "xx"
     if phrase == "an unsupported language":
         return UNSUPPORTED_LANGUAGE
+    if phrase == "a 17-character language":
+        return "x" * 17
     raise ValueError(f"Unknown language phrase {phrase!r}")
 
 
@@ -29,6 +33,8 @@ def _level(phrase: str) -> str:
     if phrase == "a level it does not have":
         # Part of the made-up level system, but not offered by the made-up language.
         return "L2"
+    if phrase == "a 17-character level":
+        return "L" * 17
     if phrase == "any level (ignored)":
         return "L1"
     raise ValueError(f"Unknown level phrase {phrase!r}")
@@ -60,7 +66,17 @@ def start_conversation(
 @when(parsers.parse("a client sends a turn with {message}"), target_fixture="response")
 def send_turn(fake_registry_client: TestClient, message: str) -> httpx.Response:
     body = {"message": _message(message)}
-    return fake_registry_client.post("/conversations/c-1/turns", json=body)
+    return fake_registry_client.post(f"/conversations/{CONVERSATION_ID}/turns", json=body)
+
+
+@when(
+    parsers.parse('a client sends the text "Hello" to the conversation {conversation_id}'),
+    target_fixture="response",
+)
+def send_turn_to(fake_registry_client: TestClient, conversation_id: str) -> httpx.Response:
+    ids = {"a UUID": CONVERSATION_ID, '"c-1"': "c-1"}
+    url = f"/conversations/{ids[conversation_id]}/turns"
+    return fake_registry_client.post(url, json={"message": "Hello"})
 
 
 @then(parsers.parse("the API answers {status:d}"))
