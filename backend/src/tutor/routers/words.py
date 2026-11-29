@@ -1,30 +1,21 @@
-"""Word lookup API contract (spec 004).
+"""Word lookup endpoint (spec 004, API contract).
 
-Claude-generated boilerplate: the request model and an endpoint that validates its input and
-then answers 501. The owner writes the response model (the word, its features and an example)
-together with the lookup itself (word data, retrieval). The response contract is described in
-specs/004-word-help.md.
+Claude-generated boilerplate: the endpoint validates its input (schemas/words.py) and answers 501.
+The owner replaces the 501 with the lookup itself (word data, retrieval).
 """
 
 from typing import Annotated, NoReturn
 
 from fastapi import APIRouter, HTTPException, Query, status
-from pydantic import Field
 
-from tutor.routers.common import LanguageLevelIn
+from tutor.schemas.words import WordLookupIn
 
 router = APIRouter(prefix="/words", tags=["words"])
 
 NOT_WRITTEN_YET = "Word lookup is not written yet"
 
 
-class WordLookupIn(LanguageLevelIn):
-    """Query parameters for a lookup: a word in the learner's own language."""
-
-    query: str = Field(min_length=1, max_length=60)
-
-
-# response_model=None: the response model is the owner's to write (see the module docstring).
+# response_model=None: the response model is the owner's to write (root CLAUDE.md).
 @router.get("/lookup", response_model=None)
 def lookup_word(params: Annotated[WordLookupIn, Query()]) -> NoReturn:
     """Looks up one word. 404 when nothing matches (once the logic exists)."""

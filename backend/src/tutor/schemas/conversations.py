@@ -5,27 +5,15 @@ reply messages and the feedback cards), so the owner writes them, here, together
 conversation logic. Their contract is described in specs/003-conversation-chat.md.
 """
 
-from typing import Annotated, Self
+from typing import Annotated
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, StringConstraints
 
-from tutor.languages import LANGUAGES
+from tutor.schemas.language_level import LanguageLevelIn
 
 
-class ConversationIn(BaseModel):
+class ConversationIn(LanguageLevelIn):
     """Starts a conversation in one language at one of its levels."""
-
-    language: str = Field(description="Language code from GET /languages, e.g. 'xx'")
-    level: str = Field(description="One of that language's levels")
-
-    @model_validator(mode="after")
-    def check_language_and_level(self) -> Self:
-        profile = LANGUAGES.get(self.language)
-        if profile is None:
-            raise ValueError(f"Unsupported language {self.language!r}")
-        if self.level not in profile.levels:
-            raise ValueError(f"Level {self.level!r} is not offered for {self.language!r}")
-        return self
 
 
 class TurnIn(BaseModel):
