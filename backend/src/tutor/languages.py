@@ -56,9 +56,41 @@ LANGUAGES: dict[str, LanguageProfile] = {
 }
 
 
+def get_language_registry() -> dict[str, LanguageProfile]:
+    """The languages the app offers, by code.
+
+    A FastAPI dependency, so tests can swap in a made-up registry with
+    `app.dependency_overrides` (architecture.md: wiring through create_app and dependencies).
+    It lives here, next to the registry, so every router can use it without importing another
+    router.
+    """
+    return LANGUAGES
+
+
 def get_language(code: str) -> LanguageProfile:
     try:
         return LANGUAGES[code]
     except KeyError:
         supported = ", ".join(sorted(LANGUAGES))
         raise ValueError(f"Unsupported language {code!r}. Supported: {supported}") from None
+
+
+class LanguageChoiceError(ValueError):
+    """A language or level the registry does not offer. `field` names which one."""
+
+    def __init__(self, field: str, message: str) -> None:
+        super().__init__(message)
+        self.field = field
+
+
+def check_language_choice(registry: dict[str, LanguageProfile], language: str, level: str) -> None:
+    """Raise LanguageChoiceError unless the registry offers this language at this level.
+
+    Takes the registry as an argument (not the LANGUAGES global), so a router can pass the one
+    from get_language_registry and tests can swap in a made-up registry.
+    """
+    profile = registry.get(language)
+    if profile is None:
+        raise LanguageChoiceError("language", f"Unsupported language {language!r}")
+    if level not in profile.levels:
+        raise LanguageChoiceError("level", f"Level {level!r} is not offered for {language!r}")

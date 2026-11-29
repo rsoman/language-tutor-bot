@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { Composer } from './Composer'
+import { appendWord, Composer } from './Composer'
 
 describe('Composer', () => {
   test('Enter sends the message and clears the box', async () => {
@@ -48,8 +48,7 @@ describe('Composer', () => {
 })
 
 describe('Composer word help', () => {
-  test('an inserted word goes into an empty box without a leading space', async () => {
-    const { appendWord } = await import('./Composer')
+  test('an inserted word goes into an empty box without a leading space', () => {
     expect(appendWord('', 'the-word')).toBe('the-word')
     expect(appendWord('I want', 'the-word')).toBe('I want the-word')
     expect(appendWord('I want ', 'the-word')).toBe('I want the-word')

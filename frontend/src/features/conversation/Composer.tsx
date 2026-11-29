@@ -66,7 +66,12 @@ export function Composer({ onSend, disabled, languageCode, level }: ComposerProp
         onKeyDown={onKeyDown}
       />
       {languageCode && level && (
-        <WordHelp languageCode={languageCode} level={level} onInsert={insertWord} />
+        <WordHelp
+          languageCode={languageCode}
+          level={level}
+          onInsert={insertWord}
+          canInsert={(word) => appendWord(text, word).length <= MAX_MESSAGE_LENGTH}
+        />
       )}
       <button type="submit" className={styles.send} disabled={!canSend}>
         Send
