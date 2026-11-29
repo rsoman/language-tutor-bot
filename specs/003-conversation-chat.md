@@ -1,6 +1,6 @@
 # 003: Conversation chat (frontend, with the API contract stub)
 
-- **Status:** draft (scenarios for the owner's approval in a spec-only PR, 2026-11-28; code in PR #4)
+- **Status:** approved (owner, PR #16, 2026-11-28; amended in PR #24); code in PR #4
 - **Owner:** Claude-generated (frontend, request models, a router that returns 501). The response
   models (the tutor's LLM output) and the conversation logic behind the endpoints are hand-written
   by Ravi (his decision, 2026-11-26).
