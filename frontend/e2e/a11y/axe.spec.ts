@@ -10,13 +10,57 @@ const screens = [
 ]
 const modes = ['/conversation', '/grammar', '/vocabulary']
 
+// 'qaa' is a private-use language code (ISO 639-2 qaa to qtz): valid for the HTML lang
+// attribute, so axe's valid-lang rule passes, yet it names no real language.
 const fakeLanguages = [
   {
-    code: 'xx',
+    code: 'qaa',
     name: 'Examplish',
     native_name: 'Exemplar',
     level_system: 'TEST',
     levels: [{ code: 'L1', rank: 1 }],
+  },
+]
+
+const sentence = [
+  { text: 'Start ', changed: false },
+  { text: 'good part', changed: true },
+  { text: ' end.', changed: false },
+]
+
+// One card of each kind, so axe checks them all (spec 003).
+const allFeedbackKinds = [
+  {
+    id: 'f-1',
+    kind: 'grammar_error',
+    original: 'bad part',
+    replacement: 'good part',
+    explanation: 'Why.',
+    corrected_sentence: sentence,
+  },
+  {
+    id: 'f-2',
+    kind: 'new_word',
+    original: 'word',
+    replacement: 'good part',
+    explanation: null,
+    corrected_sentence: sentence,
+  },
+  {
+    id: 'f-3',
+    kind: 'known_word',
+    original: 'word',
+    replacement: 'good part',
+    explanation: 'Seen before.',
+    corrected_sentence: sentence,
+  },
+  {
+    id: 'f-4',
+    kind: 'unclear_word',
+    original: null,
+    replacement: null,
+    explanation: 'What did you mean?',
+    corrected_sentence: null,
   },
 ]
 
@@ -43,3 +87,35 @@ test('the open language picker has no axe violations', async ({ page }) => {
   const results = await new AxeBuilder({ page }).analyze()
   expect(results.violations).toEqual([])
 })
+
+for (const screen of screens) {
+  test(`a conversation with every card kind has no axe violations on ${screen.name}`, async ({
+    page,
+  }) => {
+    await page.route('**/api/languages', (route) => route.fulfill({ json: fakeLanguages }))
+    await page.route('**/api/conversations', (route) =>
+      route.fulfill({
+        status: 201,
+        json: {
+          id: '00000000-0000-4000-8000-000000000001',
+          opening: { text: 'Opening', translation: 'Translation' },
+        },
+      }),
+    )
+    await page.route('**/api/conversations/*/turns', (route) =>
+      route.fulfill({
+        json: { feedback: allFeedbackKinds, reply: { text: 'Reply', translation: null } },
+      }),
+    )
+    await page.setViewportSize({ width: screen.width, height: screen.height })
+    await page.addInitScript(() =>
+      localStorage.setItem('vaikhari.languageChoice', JSON.stringify({ code: 'qaa', level: 'L1' })),
+    )
+    await page.goto('/conversation')
+    await page.getByRole('textbox', { name: 'Message' }).fill('Start bad part end.')
+    await page.getByRole('button', { name: 'Send' }).click()
+    await expect(page.getByText('Reply', { exact: true })).toBeVisible()
+    const results = await new AxeBuilder({ page }).analyze()
+    expect(results.violations).toEqual([])
+  })
+}

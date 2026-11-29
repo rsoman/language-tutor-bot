@@ -1,6 +1,6 @@
 # 003: Conversation chat (frontend, with the API contract stub)
 
-- **Status:** draft (scenarios for the owner's approval in a spec-only PR, 2026-11-28; code in PR #4)
+- **Status:** approved (owner, PR #16, 2026-11-28; amended in PR #24); code in PR #4
 - **Owner:** Claude-generated (frontend, request models, a router that returns 501). The response
   models (the tutor's LLM output) and the conversation logic behind the endpoints are hand-written
   by Ravi (his decision, 2026-11-26).
@@ -58,6 +58,8 @@ Red (accent) means a mistake, amber (highlight) means help, as on the Cards boar
 - Without a chosen language the spec 002 prompt shows instead (unchanged).
 - The learner types a message and presses Send or Enter (Shift+Enter adds a new line instead). The message appears at once as a learner
   bubble, the input clears, and a "Tutor is typing" indicator shows until the reply arrives.
+- While the learner is still composing a word with an input method, Enter finishes the word and does
+  not send (owner, 2026-11-29).
 - The reply adds feedback cards under the learner's message (in the order the API sends them),
   then the tutor's next message.
 - Send is disabled while the input is empty or only spaces, while a reply is pending, and while
@@ -88,7 +90,7 @@ land, the frontend switches to generated types (`pnpm gen:api`) and deletes `tut
 // ConversationIn
 { "language": "xx", "level": "L1" }
 // 201 ConversationOut
-{ "id": "c-123", "opening": { "text": "…", "translation": "…" } }
+{ "id": "3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90", "opening": { "text": "…", "translation": "…" } }
 ```
 
 `POST /conversations/{id}/turns`
@@ -100,6 +102,7 @@ land, the frontend switches to generated types (`pnpm gen:api`) and deletes `tut
 {
   "feedback": [
     {
+      "id": "f-1",
       "kind": "grammar_error",
       "original": "…",
       "replacement": "…",
@@ -116,13 +119,20 @@ land, the frontend switches to generated types (`pnpm gen:api`) and deletes `tut
 ```
 
 - `TutorMessageOut`: `text` (target language), `translation` (learner's language, may be null).
-- `FeedbackOut`: `kind` is one of `grammar_error`, `new_word`, `known_word`, `unclear_word`.
+- `FeedbackOut`: `id` is a string, unique among the cards of one turn, so the frontend can key each
+  card (React keys; owner, 2026-11-29). The backend sets it after parsing the LLM output; the
+  LLM is never asked for ids. `kind` is one of `grammar_error`, `new_word`, `known_word`, `unclear_word`.
   `original`, `replacement`, `explanation` and `corrected_sentence` are each nullable; which ones
   are set depends on the kind (table above).
 - `corrected_sentence` is a list of segments, so the frontend never computes spans from character
   offsets. Joining the segments' `text` gives the full corrected sentence (D0001).
-- Errors: `422` when `language` is not supported, `level` is not one of that language's levels,
-  or `message` is empty, only spaces, or over 500 characters. Surrounding spaces are stripped before
+- `id` is a UUID, and the `{id}` in the turns path must be one.
+- Input limits (security.md, every user-supplied field is bounded; owner, 2026-11-29): `language`
+  and `level` are at most 16 characters each, so codes from any level system fit (not only CEFR's
+  two characters).
+- Errors: `422` when `language` is not supported or over 16 characters, `level` is not one of that
+  language's levels or over 16 characters, the conversation id is not a UUID, or `message` is
+  empty, only spaces, or over 500 characters. Surrounding spaces are stripped before
   the length check. `404` for an unknown conversation id, once the logic exists: the stub has no
   conversations to look up, so that test comes with the owner's logic PR, not this spec.
 
@@ -334,7 +344,7 @@ component test that no conversation starts while no language is chosen.
 
 ### API (backend)
 
-These go in `backend/tests/features/003-conversation-chat.feature` (pytest-bdd). The endpoints are stubs, so a valid request answers 501 until the owner writes the logic. The steps pick a supported language and its levels come from the language registry, so no real language is named.
+These go in `backend/tests/features/003-conversation-chat.feature` (pytest-bdd). The endpoints are stubs, so a valid request answers 501 until the owner writes the logic. The steps use a made-up language registry (`backend/tests/conftest.py`), so no real language is named.
 
 ```gherkin
 Feature: Conversation API contract
@@ -347,6 +357,8 @@ Feature: Conversation API contract
         | a supported language    | one of its levels        | 501    |
         | an unsupported language | any level (ignored)      | 422    |
         | a supported language    | a level it does not have | 422    |
+        | a 17-character language | any level (ignored)      | 422    |
+        | a supported language    | a 17-character level     | 422    |
 
   Scenario Outline: A turn message is 1 to 500 characters and not only spaces
     When a client sends a turn with <message>
@@ -359,6 +371,14 @@ Feature: Conversation API contract
         | 500 characters     | 501    |
         | 501 characters     | 422    |
         | 500 characters with spaces around them | 501 |
+
+  Scenario Outline: A turn goes to a conversation id that is a UUID
+    When a client sends the text "Hello" to the conversation <conversation id>
+    Then the API answers <status>
+      Examples:
+        | conversation id | status |
+        | a UUID          | 501    |
+        | "c-1"           | 422    |
 ```
 
 ### Below the UI: backend and component tests
@@ -367,17 +387,22 @@ Backend criteria (pytest, `backend/tests/test_conversations.py`; the contract ca
 
 - [ ] `POST /conversations` with a supported language and level answers 501.
 - [ ] `POST /conversations` with an unsupported language, or a level outside that language's levels, answers 422.
+- [ ] `POST /conversations` with a `language` or `level` over 16 characters answers 422.
+- [ ] `POST /conversations/{id}/turns` with an id that is not a UUID answers 422.
 - [ ] `POST /conversations/{id}/turns` with an empty message, one of only spaces, or one over 500 characters, answers 422; a valid one answers 501.
 - [ ] The OpenAPI schema lists the request models `ConversationIn` and `TurnIn`. (The response models
       are Ravi's; this criterion replaced "lists `ConversationOut`, `TurnOut` and `FeedbackOut`" after
       his decision on 2026-11-26.)
 
 Component tests (Vitest) cover: each card kind's heading and colour class; the corrected sentence
-renders changed segments in `<strong>`; Enter sends and Shift+Enter does not; the 500-character
+renders changed segments in `<strong>`; Enter sends and Shift+Enter does not; Enter during input
+method composition does not send (a component test, since a browser test cannot drive an input
+method reliably); the 500-character
 limit; the "Tutor is typing" indicator; the start error with "Try again"; no conversation starts
 while no language is chosen; a late failure from an older start does not fail a newer start for
 the same level; a late success from an older start does not replace a newer start for the same
-level. The two race cases stay component tests because the timing cannot be set up reliably in a
+level. A start or turn answer with the wrong shape (including a conversation id that is
+not a UUID) is a failed start or a failed send, not a crash (react.md: responses are parsed). The two race cases stay component tests because the timing cannot be set up reliably in a
 browser test.
 
 - [ ] The ADR 0005 guard test covers these routes: each answers 501 to valid input while it is on the public allowlist.
@@ -408,6 +433,9 @@ browser test.
 
 - Folder: `frontend/src/features/conversation/` (screen, message list, bubbles, `FeedbackCard`,
   `CorrectedSentence`, `Composer`, `useConversation` hook).
-- `useConversation` uses TanStack Query mutations for start and send; message list state lives in the hook.
+- `ConversationProvider` (read with `useConversation`) sits above the routes so the conversation
+  survives a switch to Grammar and back. Start and send go through TanStack Query mutations, used
+  only as transport; the transcript and each message's status live in a reducer, because a
+  mutation tracks one request per hook, not per message.
 - Fake API for Playwright: extend `e2e/steps/fixtures.ts` with `/api/conversations` routes driven by
   the Given steps.

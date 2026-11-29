@@ -31,3 +31,41 @@ export const LanguagesLanguagesGetResponseItem = zod.object({
 }).describe('One level of a language, with its difficulty rank.'))
 }).describe('A language the learner can practise, with its levels easiest first.')
 export const LanguagesLanguagesGetResponse = zod.array(LanguagesLanguagesGetResponseItem)
+
+
+/**
+ * Starts a conversation and returns the tutor's opening message.
+ * @summary Start Conversation
+ */
+export const startConversationConversationsPostBodyLanguageMax = 16;
+
+export const startConversationConversationsPostBodyLevelMax = 16;
+
+
+
+export const StartConversationConversationsPostBody = zod.object({
+  "language": zod.string().max(startConversationConversationsPostBodyLanguageMax).describe('Language code from GET /languages, e.g. \'xx\''),
+  "level": zod.string().max(startConversationConversationsPostBodyLevelMax).describe('One of that language\'s levels')
+}).describe('Starts a conversation in one language at one of its levels.')
+
+export const StartConversationConversationsPostResponse = zod.unknown()
+
+
+/**
+ * Sends the learner's message; returns feedback on it and the tutor's reply.
+ * @summary Take Turn
+ */
+export const TakeTurnConversationsConversationIdTurnsPostParams = zod.object({
+  "conversation_id": zod.uuid()
+})
+
+export const takeTurnConversationsConversationIdTurnsPostBodyMessageMin = 1;
+export const takeTurnConversationsConversationIdTurnsPostBodyMessageMax = 500;
+
+
+
+export const TakeTurnConversationsConversationIdTurnsPostBody = zod.object({
+  "message": zod.string().min(takeTurnConversationsConversationIdTurnsPostBodyMessageMin).max(takeTurnConversationsConversationIdTurnsPostBodyMessageMax)
+}).describe('The learner\'s message in one turn of a conversation.')
+
+export const TakeTurnConversationsConversationIdTurnsPostResponse = zod.unknown()

@@ -1,10 +1,15 @@
 // A small fetch wrapper for the backend API.
 // The Zod schemas in generated/schemas.ts come from the backend's OpenAPI schema
-// (`pnpm gen:api`, ADR 0004). Never edit them by hand. Every response is parsed with its
-// schema, so a response with the wrong shape fails like any other failed request.
+// (`pnpm gen:api`, ADR 0004). Never edit them by hand. Responses with a generated schema are
+// parsed with it, so a response with the wrong shape fails like any other failed request.
+// Exception: the tutor's output schemas are hand-written in tutorTypes.ts until the owner's
+// backend models exist. They are parsed the same way.
 import type { z } from 'zod'
 
 import { LanguagesLanguagesGetResponse } from './generated/schemas'
+import { ConversationSchema, TurnSchema, type Conversation, type Turn } from './tutorTypes'
+
+export type { Conversation, Feedback, Segment, TutorMessage, Turn } from './tutorTypes'
 
 export type Language = z.infer<typeof LanguagesLanguagesGetResponse>[number]
 
@@ -13,10 +18,35 @@ function apiUrl(path: string): string {
   return new URL(`/api${path}`, window.location.origin).toString()
 }
 
-export async function fetchLanguages(): Promise<Language[]> {
-  const response = await fetch(apiUrl('/languages'))
+async function getJson(path: string): Promise<unknown> {
+  const response = await fetch(apiUrl(path))
   if (!response.ok) {
-    throw new Error(`GET /languages failed with status ${response.status}`)
+    throw new Error(`GET ${path} failed with status ${response.status}`)
   }
-  return LanguagesLanguagesGetResponse.parse(await response.json())
+  return response.json()
+}
+
+async function postJson(path: string, body: unknown): Promise<unknown> {
+  const response = await fetch(apiUrl(path), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    throw new Error(`POST ${path} failed with status ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function fetchLanguages(): Promise<Language[]> {
+  return LanguagesLanguagesGetResponse.parse(await getJson('/languages'))
+}
+
+export async function startConversation(language: string, level: string): Promise<Conversation> {
+  return ConversationSchema.parse(await postJson('/conversations', { language, level }))
+}
+
+export async function sendTurn(conversationId: string, message: string): Promise<Turn> {
+  const path = `/conversations/${encodeURIComponent(conversationId)}/turns`
+  return TurnSchema.parse(await postJson(path, { message }))
 }

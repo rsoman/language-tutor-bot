@@ -5,7 +5,7 @@ Run locally:  uv run uvicorn tutor.main:app --reload
 
 from fastapi import FastAPI
 
-from tutor.routers import health, languages
+from tutor.routers import conversations, health, languages
 
 
 def create_app() -> FastAPI:
@@ -13,6 +13,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Language Tutor Bot", version="0.1.0")
     app.include_router(health.router)
     app.include_router(languages.router)
+    app.include_router(conversations.router)
 
     # Spec 001 (echo endpoint) is yours to hand-write. See specs/001-echo-endpoint.md.
 
