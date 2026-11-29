@@ -34,6 +34,10 @@ VALID_REQUESTS: dict[tuple[str, str], dict[str, Any]] = {
         "url": "/scenarios",
         "params": {"language": "xx", "level": "L1"},
     },
+    ("GET", "/grammar/topics"): {
+        "url": "/grammar/topics",
+        "params": {"language": "xx", "level": "L1"},
+    },
 }
 
 

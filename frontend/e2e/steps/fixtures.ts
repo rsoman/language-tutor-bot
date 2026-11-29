@@ -70,6 +70,15 @@ export type FakeScenario = {
   last_result: string | null
 }
 
+export type FakeGrammarTopic = {
+  id: string
+  title: string
+  example: string
+  times_learned: number
+  best_score: { correct: number; total: number } | null
+  passed: boolean
+}
+
 export type FakeApi = {
   languages: FakeLanguage[]
   /** How many of the next /api/languages requests should fail with a 500. */
@@ -109,6 +118,12 @@ export type FakeApi = {
   receivedQueries: string[]
   /** The queries the fake dictionary has answered, in the order it answered them. */
   answeredQueries: string[]
+  /** Grammar topics by language code. A language not listed has none. */
+  grammarTopics: Record<string, FakeGrammarTopic[]>
+  /** How many of the next grammar topics requests should fail with a 500. */
+  grammarFailuresLeft: number
+  /** When true, grammar topics requests do not answer until the scenario ends. */
+  slowGrammar: boolean
   /** When true, /api/languages answers with JSON of the wrong shape. */
   wrongShape: boolean
   /** When true, /api/languages does not answer until the scenario ends. */
@@ -141,6 +156,9 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         slowQueries: [],
         receivedQueries: [],
         answeredQueries: [],
+        grammarTopics: {},
+        grammarFailuresLeft: 0,
+        slowGrammar: false,
         wrongShape: false,
         slow: false,
       }
@@ -251,6 +269,20 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         }
         const level = new URL(route.request().url()).searchParams.get('level') ?? ''
         await route.fulfill({ json: api.scenariosByLevel[level] ?? api.scenarios })
+      })
+      await page.route('**/api/grammar/topics?*', async (route) => {
+        if (api.slowGrammar) {
+          await slowDone
+          await route.abort().catch(() => {})
+          return
+        }
+        if (api.grammarFailuresLeft > 0) {
+          api.grammarFailuresLeft -= 1
+          await route.fulfill({ status: 500, body: 'fake failure' })
+          return
+        }
+        const language = new URL(route.request().url()).searchParams.get('language') ?? ''
+        await route.fulfill({ json: api.grammarTopics[language] ?? [] })
       })
       await use(api)
       releaseSlow()

@@ -26,4 +26,5 @@ PUBLIC_STUBS: tuple[PublicStub, ...] = (
     ),
     PublicStub("GET", "/words/lookup", spec="specs/004-word-help.md"),
     PublicStub("GET", "/scenarios", spec="specs/005-scenario-picker.md"),
+    PublicStub("GET", "/grammar/topics", spec="specs/006-grammar-topics.md"),
 )
