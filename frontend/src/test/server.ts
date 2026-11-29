@@ -5,20 +5,8 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 
 import { EXAMPLISH, SAMPLESE } from './fakeLanguages'
+import { SCENE_ONE } from './fakeScenarios'
 import { conversationId } from './conversationIds'
-
-export const fakeScenarios = [
-  {
-    id: 's-1',
-    title: 'Scene one',
-    native_title: 'Scene one native',
-    topics: 'Topic one',
-    level: 'L1',
-    recommended: true,
-    done: false,
-    last_result: null,
-  },
-]
 
 const fakeGrammarTopics = [
   {
@@ -50,7 +38,7 @@ export const server = setupServer(
       { status: 201 },
     ),
   ),
-  http.get('*/api/scenarios', () => HttpResponse.json(fakeScenarios)),
+  http.get('*/api/scenarios', () => HttpResponse.json([SCENE_ONE])),
   http.get('*/api/grammar/topics', () => HttpResponse.json(fakeGrammarTopics)),
   http.post('*/api/conversations/:id/turns', () =>
     HttpResponse.json({ feedback: [], reply: { text: 'Fake reply', translation: null } }),

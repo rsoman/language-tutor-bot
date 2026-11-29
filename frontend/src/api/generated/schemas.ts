@@ -41,12 +41,15 @@ export const startConversationConversationsPostBodyLanguageMax = 16;
 
 export const startConversationConversationsPostBodyLevelMax = 16;
 
+export const startConversationConversationsPostBodyScenarioIdOneMin = 1;
+export const startConversationConversationsPostBodyScenarioIdOneMax = 64;
+
 
 
 export const StartConversationConversationsPostBody = zod.object({
   "language": zod.string().max(startConversationConversationsPostBodyLanguageMax).describe('Language code from GET /languages, e.g. \'xx\''),
   "level": zod.string().max(startConversationConversationsPostBodyLevelMax).describe('One of that language\'s levels'),
-  "scenario_id": zod.union([zod.string(),zod.null()]).optional().describe('A scenario id from GET /scenarios; none for free conversation')
+  "scenario_id": zod.union([zod.string().min(startConversationConversationsPostBodyScenarioIdOneMin).max(startConversationConversationsPostBodyScenarioIdOneMax),zod.null()]).optional().describe('A scenario id from GET /scenarios; none for free conversation')
 }).describe('Starts a conversation in one language at one of its levels.')
 
 export const StartConversationConversationsPostResponse = zod.unknown()

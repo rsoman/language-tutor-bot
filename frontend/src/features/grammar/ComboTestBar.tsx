@@ -13,15 +13,15 @@ type ComboTestBarProps = {
   onClear: () => void
 }
 
-/**
- * The combination test panel. On phones it becomes a bar pinned above the tab bar, and only
- * the buttons show (the heading stays for screen readers).
- */
 /** "1 topic", "2 topics". */
 function topicCount(count: number): string {
   return count === 1 ? '1 topic' : `${count} topics`
 }
 
+/**
+ * The combination test panel. On phones it becomes a bar pinned above the tab bar, and only
+ * the buttons show (the heading stays for screen readers).
+ */
 export function ComboTestBar({
   tickedIds,
   canSelectPassed,

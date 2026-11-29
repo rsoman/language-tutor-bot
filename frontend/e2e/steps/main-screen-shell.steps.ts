@@ -251,7 +251,11 @@ Then('keyboard focus is inside the language picker', async ({ page }) => {
 })
 
 Then('the level {string} is selected', async ({ page }, level: string) => {
+  // After "changes the language" the picker is closed: open it to look, then close it again.
+  const wasClosed = !(await languagePicker(page).isVisible())
+  if (wasClosed) await languageButton(page).click()
   await expect(languagePicker(page).getByRole('radio', { name: level, exact: true })).toBeChecked()
+  if (wasClosed) await page.keyboard.press('Escape')
 })
 
 Then('the level group is labelled {string}', async ({ page }, label: string) => {

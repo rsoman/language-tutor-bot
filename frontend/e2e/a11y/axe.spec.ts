@@ -3,6 +3,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
+import { SCENE_ONE, SCENE_TWO, SCENE_THREE } from '../../src/test/fakeScenarios'
+
 const screens = [
   { name: 'mobile', width: 390, height: 844 },
   { name: 'tablet', width: 834, height: 1112 },
@@ -18,7 +20,11 @@ const fakeLanguages = [
     name: 'Examplish',
     native_name: 'Exemplar',
     level_system: 'TEST',
-    levels: [{ code: 'L1', rank: 1 }],
+    // Two levels, so the scenario page has a stretch section (spec 005: the next level up).
+    levels: [
+      { code: 'L1', rank: 1 },
+      { code: 'L2', rank: 2 },
+    ],
   },
 ]
 
@@ -153,44 +159,12 @@ for (const screen of screens) {
   })
 }
 
-// Spec 005: one recommended, one done and one stretch scenario, so every card style is checked.
-const fakeScenarios = [
-  {
-    id: 's-1',
-    title: 'Scene one',
-    native_title: 'Scene one native',
-    topics: 'Topic one',
-    level: 'L1',
-    recommended: true,
-    done: false,
-    last_result: null,
-  },
-  {
-    id: 's-2',
-    title: 'Scene two',
-    native_title: 'Scene two native',
-    topics: 'Topic two',
-    level: 'L1',
-    recommended: false,
-    done: true,
-    last_result: 'Last time: 1 correction',
-  },
-  {
-    id: 's-3',
-    title: 'Scene three',
-    native_title: 'Scene three native',
-    topics: 'Topic three',
-    level: 'L2',
-    recommended: false,
-    done: false,
-    last_result: null,
-  },
-]
-
 for (const screen of screens) {
   test(`the scenario page has no axe violations on ${screen.name}`, async ({ page }) => {
     await page.route('**/api/languages', (route) => route.fulfill({ json: fakeLanguages }))
-    await page.route('**/api/scenarios?*', (route) => route.fulfill({ json: fakeScenarios }))
+    await page.route('**/api/scenarios?*', (route) =>
+      route.fulfill({ json: [SCENE_ONE, SCENE_TWO, SCENE_THREE] }),
+    )
     await page.setViewportSize({ width: screen.width, height: screen.height })
     await page.addInitScript(() =>
       localStorage.setItem('vaikhari.languageChoice', JSON.stringify({ code: 'qaa', level: 'L1' })),

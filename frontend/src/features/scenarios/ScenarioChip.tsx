@@ -1,9 +1,8 @@
 import { Link } from 'react-router'
 
 import { useConversation } from '../conversation/ConversationContext'
+import { scenarioPagePath } from './paths'
 import styles from './ScenarioChip.module.css'
-
-export const scenarioPagePath = '/conversation/scenarios'
 
 /** The pill above the chat: the current scenario and a way to change it. */
 export function ScenarioChip() {

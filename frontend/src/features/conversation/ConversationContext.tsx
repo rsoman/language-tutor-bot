@@ -10,10 +10,8 @@ import {
 } from 'react'
 
 import { sendTurn, startConversation, type Scenario } from '../../api/client'
+import { useLanguageChoice } from '../language/LanguageChoiceContext'
 import { conversationReducer, initialState, type ConversationState } from './conversationState'
-
-/** The scenario the learner picked, and the language and level it was picked for. */
-type ScenarioChoice = { languageLevel: string; scenario: Scenario }
 
 type StartRequest = { language: string; level: string; scenarioId: string | null }
 
@@ -60,13 +58,16 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
   // Item ids are made here, not in the reducer, so the reducer stays pure.
   const lastItemId = useRef(0)
 
-  // The scenario sits in state (to render the chip) and in a ref (for the callbacks below).
-  const [scenarioChoice, setScenarioChoice] = useState<ScenarioChoice | null>(null)
-  const scenarioRef = useRef<ScenarioChoice | null>(null)
-
-  function rememberScenario(choice: ScenarioChoice | null) {
-    scenarioRef.current = choice
-    setScenarioChoice(choice)
+  const [scenario, setScenario] = useState<Scenario | null>(null)
+  // Spec 005: changing the language or level clears the scenario, also while the chat is not
+  // shown, so going back to the earlier choice does not bring it back. Done while rendering,
+  // React's way to reset state when a value it depends on changes.
+  const { choice } = useLanguageChoice()
+  const choiceKey = choice ? `${choice.language.code}:${choice.level}` : null
+  const [scenarioChoiceKey, setScenarioChoiceKey] = useState(choiceKey)
+  if (scenarioChoiceKey !== choiceKey) {
+    setScenarioChoiceKey(choiceKey)
+    setScenario(null)
   }
 
   const nextItemId = useCallback(() => {
@@ -101,25 +102,15 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
     [nextItemId, requestStart],
   )
 
-  /** The scenario id for this language and level. A scenario picked for another one is dropped. */
-  const scenarioIdFor = useCallback((language: string, level: string): string | null => {
-    const choice = scenarioRef.current
-    if (!choice) return null
-    if (choice.languageLevel === `${language}:${level}`) return choice.scenario.id
-    scenarioRef.current = null
-    setScenarioChoice(null)
-    return null
-  }, [])
-
   // Stable, so the screen's effect that calls it runs only when the language or level changes.
   const ensureStarted = useCallback(
     (language: string, level: string) => {
-      const scenarioId = scenarioIdFor(language, level)
+      const scenarioId = scenario?.id ?? null
       if (currentKey.current !== conversationKey(language, level, scenarioId)) {
         void start(language, level, scenarioId)
       }
     },
-    [start, scenarioIdFor],
+    [start, scenario],
   )
 
   async function deliver(itemId: string, text: string) {
@@ -144,15 +135,15 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
 
   const value: ConversationValue = {
     state,
-    scenario: scenarioChoice?.scenario ?? null,
-    chooseScenario(language, level, scenario) {
-      rememberScenario(scenario ? { languageLevel: `${language}:${level}`, scenario } : null)
+    scenario,
+    chooseScenario(language, level, picked) {
+      setScenario(picked)
       // Always a new conversation, even when the same scenario is picked again ("Practise again").
-      void start(language, level, scenario?.id ?? null)
+      void start(language, level, picked?.id ?? null)
     },
     ensureStarted,
     restart(language, level) {
-      void start(language, level, scenarioIdFor(language, level))
+      void start(language, level, scenario?.id ?? null)
     },
     send(text) {
       const key = currentKey.current
