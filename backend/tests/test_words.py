@@ -52,3 +52,15 @@ def test_openapi_lists_the_lookup_parameters(fake_registry_client: TestClient) -
     operation = fake_registry_client.get("/openapi.json").json()["paths"]["/words/lookup"]["get"]
     names = {parameter["name"] for parameter in operation["parameters"]}
     assert names == {"language", "level", "query"}
+
+
+def test_openapi_limits_language_and_level_to_16_characters(
+    fake_registry_client: TestClient,
+) -> None:
+    # security.md: every user-supplied field has a length limit (the same as spec 003).
+    operation = fake_registry_client.get("/openapi.json").json()["paths"]["/words/lookup"]["get"]
+    limits = {
+        parameter["name"]: parameter["schema"].get("maxLength")
+        for parameter in operation["parameters"]
+    }
+    assert limits == {"language": 16, "level": 16, "query": 60}

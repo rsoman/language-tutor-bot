@@ -14,12 +14,17 @@ scenarios("004-word-help.feature")
 # A code that is not in the registry. Not a real language code (ISO 639 reserves qaa-qtz).
 UNSUPPORTED_LANGUAGE = "qzz"
 
-LANGUAGES = {"a supported language": "xx", "an unsupported language": UNSUPPORTED_LANGUAGE}
+LANGUAGES = {
+    "a supported language": "xx",
+    "an unsupported language": UNSUPPORTED_LANGUAGE,
+    "a 17-character language": "x" * 17,
+}
 LEVELS = {
     "one of its levels": "L1",
     # Part of the made-up level system, but not offered by the made-up language.
     "a level it does not have": "L2",
     "any level (ignored)": "L1",
+    "a 17-character level": "L" * 17,
 }
 # None means the request leaves the query parameter out.
 QUERIES: dict[str, str | None] = {
