@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useReducer, useRef, type ReactNode } from 'react'
 
 import { sendTurn, startConversation } from '../../api/client'
@@ -18,9 +19,21 @@ const ConversationContext = createContext<ConversationValue | null>(null)
 /**
  * Holds the current conversation above the routes, so it survives switching to Grammar and back.
  * A new language or level starts a new conversation.
+ *
+ * The two POSTs go through TanStack Query mutations (react.md: server data through TanStack
+ * Query), used only as transport. The reducer stays the one source of truth for the transcript
+ * and each message's status: a mutation has one pending state per hook, not per message, and
+ * its answers can belong to a conversation the learner has already left.
  */
 export function ConversationProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(conversationReducer, initialState)
+  const { mutateAsync: requestStart } = useMutation({
+    mutationFn: ({ language, level }: { language: string; level: string }) =>
+      startConversation(language, level),
+  })
+  const { mutateAsync: requestTurn } = useMutation({
+    mutationFn: ({ id, text }: { id: string; text: string }) => sendTurn(id, text),
+  })
   // Refs are read inside async callbacks, where `state` would be out of date.
   const currentKey = useRef<string | null>(null)
   const conversationId = useRef<string | null>(null)
@@ -44,7 +57,7 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
       conversationId.current = null
       dispatch({ type: 'start', key })
       try {
-        const conversation = await startConversation(language, level)
+        const conversation = await requestStart({ language, level })
         if (request !== latestStart.current) return
         conversationId.current = conversation.id
         dispatch({
@@ -59,7 +72,7 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'startFailed', key })
       }
     },
-    [nextItemId],
+    [nextItemId, requestStart],
   )
 
   // Stable, so the screen's effect that calls it runs only when the language or level changes.
@@ -75,7 +88,7 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
     const id = conversationId.current
     if (!key || !id) return
     try {
-      const turn = await sendTurn(id, text)
+      const turn = await requestTurn({ id, text })
       dispatch({
         type: 'replied',
         key,

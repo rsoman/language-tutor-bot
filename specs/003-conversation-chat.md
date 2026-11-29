@@ -433,6 +433,9 @@ browser test.
 
 - Folder: `frontend/src/features/conversation/` (screen, message list, bubbles, `FeedbackCard`,
   `CorrectedSentence`, `Composer`, `useConversation` hook).
-- `useConversation` uses TanStack Query mutations for start and send; message list state lives in the hook.
+- `ConversationProvider` (read with `useConversation`) sits above the routes so the conversation
+  survives a switch to Grammar and back. Start and send go through TanStack Query mutations, used
+  only as transport; the transcript and each message's status live in a reducer, because a
+  mutation tracks one request per hook, not per message.
 - Fake API for Playwright: extend `e2e/steps/fixtures.ts` with `/api/conversations` routes driven by
   the Given steps.
