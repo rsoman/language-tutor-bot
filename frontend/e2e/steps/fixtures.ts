@@ -79,6 +79,14 @@ export type FakeApi = {
   receivedMessages: string[]
   /** Word lookups: query -> word. Anything else answers 404. */
   dictionary: Record<string, FakeWord>
+  /** How many of the next word lookups should fail with a 500. */
+  lookupFailuresLeft: number
+  /** Queries whose lookup is held until a later lookup has answered (or the scenario ends). */
+  slowQueries: string[]
+  /** The query of every word lookup the fake dictionary received, oldest first. */
+  receivedQueries: string[]
+  /** The queries the fake dictionary has answered, in the order it answered them. */
+  answeredQueries: string[]
   /** When true, /api/languages answers with JSON of the wrong shape. */
   wrongShape: boolean
   /** When true, /api/languages does not answer until the scenario ends. */
@@ -102,6 +110,10 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         slowReply: false,
         receivedMessages: [],
         dictionary: {},
+        lookupFailuresLeft: 0,
+        slowQueries: [],
+        receivedQueries: [],
+        answeredQueries: [],
         wrongShape: false,
         slow: false,
       }
@@ -162,14 +174,40 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         }
         await route.fulfill({ json: { feedback: api.feedback, reply: api.reply } })
       })
+      // A slow lookup waits for the next lookup to answer, so its answer arrives late.
+      let releaseHeldLookups: () => void = () => {}
+      let nextLookupAnswered = new Promise<void>((resolve) => {
+        releaseHeldLookups = resolve
+      })
       await page.route('**/api/words/lookup?*', async (route) => {
         const query = new URL(route.request().url()).searchParams.get('query') ?? ''
+        api.receivedQueries.push(query)
+        if (api.lookupFailuresLeft > 0) {
+          api.lookupFailuresLeft -= 1
+          await route.fulfill({ status: 500, body: 'fake failure' })
+          return
+        }
+        if (api.slowQueries.includes(query)) {
+          const released = await Promise.race([
+            nextLookupAnswered.then(() => true),
+            slowDone.then(() => false),
+          ])
+          if (!released) {
+            await route.abort().catch(() => {})
+            return
+          }
+        }
         const word = api.dictionary[query]
         if (word) {
           await route.fulfill({ json: word })
         } else {
           await route.fulfill({ status: 404, json: { detail: 'No match' } })
         }
+        api.answeredQueries.push(query)
+        releaseHeldLookups()
+        nextLookupAnswered = new Promise<void>((resolve) => {
+          releaseHeldLookups = resolve
+        })
       })
       await use(api)
       releaseSlow()
