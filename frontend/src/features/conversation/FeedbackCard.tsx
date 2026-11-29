@@ -22,10 +22,7 @@ const cardCopy: Record<Feedback['kind'], { heading: string; tone: Tone; note: st
 export function FeedbackCard({ feedback }: FeedbackCardProps) {
   const headingId = useId()
   const copy = cardCopy[feedback.kind]
-  const original = feedback.original ?? null
-  const replacement = feedback.replacement ?? null
-  const explanation = feedback.explanation ?? null
-  const sentence = feedback.corrected_sentence ?? null
+  const { original, replacement, explanation, corrected_sentence: sentence } = feedback
 
   return (
     <article className={styles.card} data-tone={copy.tone} aria-labelledby={headingId}>
