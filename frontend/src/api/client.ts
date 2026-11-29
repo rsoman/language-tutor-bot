@@ -2,12 +2,19 @@
 // The Zod schemas in generated/schemas.ts come from the backend's OpenAPI schema
 // (`pnpm gen:api`, ADR 0004). Never edit them by hand. Responses with a generated schema are
 // parsed with it, so a response with the wrong shape fails like any other failed request.
-// Exception: the tutor's output and word lookup types are hand-written in tutorTypes.ts
-// until the owner's backend models exist.
+// Exception: the tutor's output and word lookup schemas are hand-written in tutorTypes.ts until the owner's
+// backend models exist. They are parsed the same way.
 import type { z } from 'zod'
 
 import { LanguagesLanguagesGetResponse } from './generated/schemas'
-import type { Conversation, Turn, Word } from './tutorTypes'
+import {
+  ConversationSchema,
+  TurnSchema,
+  WordSchema,
+  type Conversation,
+  type Turn,
+  type Word,
+} from './tutorTypes'
 
 export type { Conversation, Feedback, Segment, TutorMessage, Turn, Word } from './tutorTypes'
 
@@ -36,7 +43,7 @@ async function getJson(path: string): Promise<unknown> {
   return response.json()
 }
 
-async function postJson<T>(path: string, body: unknown): Promise<T> {
+async function postJson(path: string, body: unknown): Promise<unknown> {
   const response = await fetch(apiUrl(path), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -45,23 +52,23 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   if (!response.ok) {
     throw new ApiError(`POST ${path} failed with status ${response.status}`, response.status)
   }
-  return (await response.json()) as T
+  return response.json()
 }
 
 export async function fetchLanguages(): Promise<Language[]> {
   return LanguagesLanguagesGetResponse.parse(await getJson('/languages'))
 }
 
-export function startConversation(language: string, level: string): Promise<Conversation> {
-  return postJson<Conversation>('/conversations', { language, level })
+export async function startConversation(language: string, level: string): Promise<Conversation> {
+  return ConversationSchema.parse(await postJson('/conversations', { language, level }))
 }
 
-export function sendTurn(conversationId: string, message: string): Promise<Turn> {
-  return postJson<Turn>(`/conversations/${encodeURIComponent(conversationId)}/turns`, { message })
+export async function sendTurn(conversationId: string, message: string): Promise<Turn> {
+  const path = `/conversations/${encodeURIComponent(conversationId)}/turns`
+  return TurnSchema.parse(await postJson(path, { message }))
 }
 
 export async function lookupWord(language: string, level: string, query: string): Promise<Word> {
   const params = new URLSearchParams({ language, level, query })
-  // Word is the owner's hand-written shape until his model lands (react.md exception).
-  return (await getJson(`/words/lookup?${params.toString()}`)) as Word
+  return WordSchema.parse(await getJson(`/words/lookup?${params.toString()}`))
 }
