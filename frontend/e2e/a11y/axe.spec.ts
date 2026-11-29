@@ -3,6 +3,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
+import { SCENE_ONE, SCENE_TWO, SCENE_THREE } from '../../src/test/fakeScenarios'
+
 const screens = [
   { name: 'mobile', width: 390, height: 844 },
   { name: 'tablet', width: 834, height: 1112 },
@@ -18,7 +20,11 @@ const fakeLanguages = [
     name: 'Examplish',
     native_name: 'Exemplar',
     level_system: 'TEST',
-    levels: [{ code: 'L1', rank: 1 }],
+    // Two levels, so the scenario page has a stretch section (spec 005: the next level up).
+    levels: [
+      { code: 'L1', rank: 1 },
+      { code: 'L2', rank: 2 },
+    ],
   },
 ]
 
@@ -148,6 +154,23 @@ for (const screen of screens) {
     await page.getByRole('textbox', { name: 'Word to look up' }).fill('word')
     await page.getByRole('textbox', { name: 'Word to look up' }).press('Enter')
     await expect(page.getByText('the-word', { exact: true })).toBeVisible()
+    const results = await new AxeBuilder({ page }).analyze()
+    expect(results.violations).toEqual([])
+  })
+}
+
+for (const screen of screens) {
+  test(`the scenario page has no axe violations on ${screen.name}`, async ({ page }) => {
+    await page.route('**/api/languages', (route) => route.fulfill({ json: fakeLanguages }))
+    await page.route('**/api/scenarios?*', (route) =>
+      route.fulfill({ json: [SCENE_ONE, SCENE_TWO, SCENE_THREE] }),
+    )
+    await page.setViewportSize({ width: screen.width, height: screen.height })
+    await page.addInitScript(() =>
+      localStorage.setItem('vaikhari.languageChoice', JSON.stringify({ code: 'qaa', level: 'L1' })),
+    )
+    await page.goto('/conversation/scenarios')
+    await expect(page.getByRole('region', { name: 'Stretch · L2' })).toBeVisible()
     const results = await new AxeBuilder({ page }).analyze()
     expect(results.violations).toEqual([])
   })

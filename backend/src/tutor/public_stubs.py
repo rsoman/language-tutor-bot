@@ -25,4 +25,5 @@ PUBLIC_STUBS: tuple[PublicStub, ...] = (
         "POST", "/conversations/{conversation_id}/turns", spec="specs/003-conversation-chat.md"
     ),
     PublicStub("GET", "/words/lookup", spec="specs/004-word-help.md"),
+    PublicStub("GET", "/scenarios", spec="specs/005-scenario-picker.md"),
 )

@@ -41,11 +41,15 @@ export const startConversationConversationsPostBodyLanguageMax = 16;
 
 export const startConversationConversationsPostBodyLevelMax = 16;
 
+export const startConversationConversationsPostBodyScenarioIdOneMin = 1;
+export const startConversationConversationsPostBodyScenarioIdOneMax = 64;
+
 
 
 export const StartConversationConversationsPostBody = zod.object({
   "language": zod.string().max(startConversationConversationsPostBodyLanguageMax).describe('Language code from GET /languages, e.g. \'xx\''),
-  "level": zod.string().max(startConversationConversationsPostBodyLevelMax).describe('One of that language\'s levels')
+  "level": zod.string().max(startConversationConversationsPostBodyLevelMax).describe('One of that language\'s levels'),
+  "scenario_id": zod.union([zod.string().min(startConversationConversationsPostBodyScenarioIdOneMin).max(startConversationConversationsPostBodyScenarioIdOneMax),zod.null()]).optional().describe('A scenario id from GET /scenarios; none for free conversation')
 }).describe('Starts a conversation in one language at one of its levels.')
 
 export const StartConversationConversationsPostResponse = zod.unknown()
@@ -91,3 +95,31 @@ export const LookupWordWordsLookupGetQueryParams = zod.object({
 })
 
 export const LookupWordWordsLookupGetResponse = zod.unknown()
+
+
+/**
+ * Scenarios at the learner's level, plus stretch scenarios at another level.
+ * @summary List Scenarios
+ */
+export const listScenariosScenariosGetQueryLanguageMax = 16;
+
+export const listScenariosScenariosGetQueryLevelMax = 16;
+
+
+
+export const ListScenariosScenariosGetQueryParams = zod.object({
+  "language": zod.string().max(listScenariosScenariosGetQueryLanguageMax).describe('Language code from GET /languages, e.g. \'xx\''),
+  "level": zod.string().max(listScenariosScenariosGetQueryLevelMax).describe('One of that language\'s levels')
+})
+
+export const ListScenariosScenariosGetResponseItem = zod.object({
+  "id": zod.string(),
+  "title": zod.string().describe('Title in the learner\'s own language'),
+  "native_title": zod.string().describe('Title in the target language'),
+  "topics": zod.string().describe('What the scenario practises, one short line'),
+  "level": zod.string().describe('One of the language\'s levels'),
+  "recommended": zod.boolean(),
+  "done": zod.boolean(),
+  "last_result": zod.union([zod.string(),zod.null()]).optional().describe('e.g. \'Last time: 2 corrections\'')
+}).describe('One scenario. The client groups the flat list into sections.')
+export const ListScenariosScenariosGetResponse = zod.array(ListScenariosScenariosGetResponseItem)

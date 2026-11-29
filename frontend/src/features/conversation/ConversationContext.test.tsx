@@ -5,12 +5,20 @@ import { useEffect, type ReactElement } from 'react'
 
 import { createQueryClient } from '../../app/queryClient'
 import { server } from '../../test/server'
+import { LanguageChoiceProvider } from '../language/LanguageChoiceContext'
 import { ConversationProvider, useConversation } from './ConversationContext'
 import { conversationId } from '../../test/conversationIds'
 
-/** The provider sends its requests through TanStack Query, so it needs a QueryClient. */
+/**
+ * The provider sends its requests through TanStack Query, so it needs a QueryClient, and it
+ * reads the language choice (a change clears the scenario, spec 005).
+ */
 function renderWithQueryClient(ui: ReactElement) {
-  return render(<QueryClientProvider client={createQueryClient()}>{ui}</QueryClientProvider>)
+  return render(
+    <QueryClientProvider client={createQueryClient()}>
+      <LanguageChoiceProvider>{ui}</LanguageChoiceProvider>
+    </QueryClientProvider>,
+  )
 }
 
 type Controls = { current: ReturnType<typeof useConversation> | null }

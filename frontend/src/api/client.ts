@@ -8,6 +8,7 @@ import type { z } from 'zod'
 
 import {
   LanguagesLanguagesGetResponse,
+  ListScenariosScenariosGetResponse,
   LookupWordWordsLookupGetQueryParams,
 } from './generated/schemas'
 import {
@@ -22,6 +23,7 @@ import {
 export type { Conversation, Feedback, Segment, TutorMessage, Turn, Word } from './tutorTypes'
 
 export type Language = z.infer<typeof LanguagesLanguagesGetResponse>[number]
+export type Scenario = z.infer<typeof ListScenariosScenariosGetResponse>[number]
 
 /** An API error that keeps the HTTP status, so callers can tell "not found" from a failure. */
 export class ApiError extends Error {
@@ -62,8 +64,13 @@ export async function fetchLanguages(): Promise<Language[]> {
   return LanguagesLanguagesGetResponse.parse(await getJson('/languages'))
 }
 
-export async function startConversation(language: string, level: string): Promise<Conversation> {
-  return ConversationSchema.parse(await postJson('/conversations', { language, level }))
+export async function startConversation(
+  language: string,
+  level: string,
+  scenarioId: string | null = null,
+): Promise<Conversation> {
+  const body = { language, level, scenario_id: scenarioId }
+  return ConversationSchema.parse(await postJson('/conversations', body))
 }
 
 export async function sendTurn(conversationId: string, message: string): Promise<Turn> {
@@ -76,4 +83,9 @@ export async function lookupWord(language: string, level: string, query: string)
   const checked = LookupWordWordsLookupGetQueryParams.parse({ language, level, query })
   const params = new URLSearchParams(checked)
   return WordSchema.parse(await getJson(`/words/lookup?${params.toString()}`))
+}
+
+export async function fetchScenarios(language: string, level: string): Promise<Scenario[]> {
+  const params = new URLSearchParams({ language, level })
+  return ListScenariosScenariosGetResponse.parse(await getJson(`/scenarios?${params.toString()}`))
 }

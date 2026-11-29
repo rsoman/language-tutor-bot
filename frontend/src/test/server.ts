@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 
 import { EXAMPLISH, SAMPLESE } from './fakeLanguages'
+import { SCENE_ONE } from './fakeScenarios'
 import { conversationId } from './conversationIds'
 
 export const server = setupServer(
@@ -18,6 +19,7 @@ export const server = setupServer(
       { status: 201 },
     ),
   ),
+  http.get('*/api/scenarios', () => HttpResponse.json([SCENE_ONE])),
   http.post('*/api/conversations/:id/turns', () =>
     HttpResponse.json({ feedback: [], reply: { text: 'Fake reply', translation: null } }),
   ),

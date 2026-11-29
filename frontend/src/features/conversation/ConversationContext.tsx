@@ -1,11 +1,26 @@
 import { useMutation } from '@tanstack/react-query'
-import { createContext, useCallback, useContext, useReducer, useRef, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 
-import { sendTurn, startConversation } from '../../api/client'
+import { sendTurn, startConversation, type Scenario } from '../../api/client'
+import { useLanguageChoice } from '../language/LanguageChoiceContext'
 import { conversationReducer, initialState, type ConversationState } from './conversationState'
+
+type StartRequest = { language: string; level: string; scenarioId: string | null }
 
 type ConversationValue = {
   state: ConversationState
+  /** The scenario of the current conversation, or null for a free conversation. */
+  scenario: Scenario | null
+  /** Starts a new conversation in this scenario (null: a free conversation). */
+  chooseScenario: (language: string, level: string, scenario: Scenario | null) => void
   /** Starts a conversation for this language and level, unless one is already running. */
   ensureStarted: (language: string, level: string) => void
   /** Starts again after a failed start. */
@@ -18,7 +33,7 @@ const ConversationContext = createContext<ConversationValue | null>(null)
 
 /**
  * Holds the current conversation above the routes, so it survives switching to Grammar and back.
- * A new language or level starts a new conversation.
+ * A new language or level starts a new conversation and clears the scenario.
  *
  * The two POSTs go through TanStack Query mutations (react.md: server data through TanStack
  * Query), used only as transport. The reducer stays the one source of truth for the transcript
@@ -28,8 +43,8 @@ const ConversationContext = createContext<ConversationValue | null>(null)
 export function ConversationProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(conversationReducer, initialState)
   const { mutateAsync: requestStart } = useMutation({
-    mutationFn: ({ language, level }: { language: string; level: string }) =>
-      startConversation(language, level),
+    mutationFn: ({ language, level, scenarioId }: StartRequest) =>
+      startConversation(language, level, scenarioId),
   })
   const { mutateAsync: requestTurn } = useMutation({
     mutationFn: ({ id, text }: { id: string; text: string }) => sendTurn(id, text),
@@ -43,21 +58,33 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
   // Item ids are made here, not in the reducer, so the reducer stays pure.
   const lastItemId = useRef(0)
 
+  const [scenario, setScenario] = useState<Scenario | null>(null)
+  // Spec 005: changing the language or level clears the scenario, also while the chat is not
+  // shown, so going back to the earlier choice does not bring it back. Done while rendering,
+  // React's way to reset state when a value it depends on changes.
+  const { choice } = useLanguageChoice()
+  const choiceKey = choice ? `${choice.language.code}:${choice.level}` : null
+  const [scenarioChoiceKey, setScenarioChoiceKey] = useState(choiceKey)
+  if (scenarioChoiceKey !== choiceKey) {
+    setScenarioChoiceKey(choiceKey)
+    setScenario(null)
+  }
+
   const nextItemId = useCallback(() => {
     lastItemId.current += 1
     return `item-${lastItemId.current}`
   }, [])
 
   const start = useCallback(
-    async (language: string, level: string) => {
-      const key = `${language}:${level}`
+    async (language: string, level: string, scenarioId: string | null) => {
+      const key = conversationKey(language, level, scenarioId)
       latestStart.current += 1
       const request = latestStart.current
       currentKey.current = key
       conversationId.current = null
       dispatch({ type: 'start', key })
       try {
-        const conversation = await requestStart({ language, level })
+        const conversation = await requestStart({ language, level, scenarioId })
         if (request !== latestStart.current) return
         conversationId.current = conversation.id
         dispatch({
@@ -78,9 +105,12 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
   // Stable, so the screen's effect that calls it runs only when the language or level changes.
   const ensureStarted = useCallback(
     (language: string, level: string) => {
-      if (currentKey.current !== `${language}:${level}`) void start(language, level)
+      const scenarioId = scenario?.id ?? null
+      if (currentKey.current !== conversationKey(language, level, scenarioId)) {
+        void start(language, level, scenarioId)
+      }
     },
-    [start],
+    [start, scenario],
   )
 
   async function deliver(itemId: string, text: string) {
@@ -105,9 +135,15 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
 
   const value: ConversationValue = {
     state,
+    scenario,
+    chooseScenario(language, level, picked) {
+      setScenario(picked)
+      // Always a new conversation, even when the same scenario is picked again ("Practise again").
+      void start(language, level, picked?.id ?? null)
+    },
     ensureStarted,
     restart(language, level) {
-      void start(language, level)
+      void start(language, level, scenario?.id ?? null)
     },
     send(text) {
       const key = currentKey.current
@@ -126,6 +162,10 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
   }
 
   return <ConversationContext value={value}>{children}</ConversationContext>
+}
+
+function conversationKey(language: string, level: string, scenarioId: string | null): string {
+  return `${language}:${level}:${scenarioId ?? ''}`
 }
 
 export function useConversation(): ConversationValue {
