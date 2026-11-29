@@ -144,6 +144,6 @@
 @media (min-width: 1024px) {
   .list,
   .list[data-variant='recommended'] {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
 }

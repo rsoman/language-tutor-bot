@@ -78,9 +78,10 @@ export function ScenarioChooser({ language, level }: ScenarioChooserProps) {
             languageCode={language.code}
             onPick={pick}
           />
-          {groups.stretchLevel && (
+          {/* Spec 005: the stretch level name comes from the scenarios, not the level system. */}
+          {groups.stretch[0] && (
             <ScenarioSection
-              heading={`Stretch · ${groups.stretchLevel}`}
+              heading={`Stretch · ${groups.stretch[0].level}`}
               note="A step up. The tutor keeps its replies simple and gives more hints."
               scenarios={groups.stretch}
               variant="stretch"

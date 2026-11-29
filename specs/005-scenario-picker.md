@@ -43,7 +43,7 @@ Done badge).
   on the highlight-soft background).
 - Card: title (learner's language, Outfit), the title in the target language (muted, `lang` set),
   topics line at the bottom.
-- Desktop: 4 columns. Tablet: 2 columns. Phone: recommended cards in one row that scrolls sideways;
+- Desktop: 3 columns (owner, 2026-11-29: 4 made cards about 180px wide in the 760px column). Tablet: 2 columns. Phone: recommended cards in one row that scrolls sideways;
   the other lists are single-column rows.
 - Not on the canvas (proposed in Decisions): a "Free conversation" button next to the back link lets
   the learner leave scenarios.
@@ -307,7 +307,7 @@ Backend criteria (pytest, `backend/tests/test_scenarios.py`):
 
 Component tests (Vitest): loading and failure states; the stretch section is left out with no other-level
 scenarios; a card's target-language title carries `lang`; the scenario is cleared when the level changes;
-only the next level up is shown as a stretch; the desktop layout has 4 columns and the tablet 2;
+only the next level up is shown as a stretch; the desktop layout has 3 columns and the tablet 2;
 on a phone the full list is single-column rows; a done card shows
 "Practise again" and a not-done card its topics; the stretch section carries its note "A step up. The
 tutor keeps its replies simple and gives more hints."; "← Back to conversation" goes to

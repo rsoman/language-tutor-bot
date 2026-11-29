@@ -17,7 +17,7 @@ const LANGUAGES = [
   },
 ]
 
-// Four scenarios at L1, so a 4-column grid fills one row.
+// Four scenarios at L1, more than one row holds at any breakpoint.
 const SCENARIOS = [
   SCENE_ONE,
   SCENE_TWO,
@@ -49,9 +49,9 @@ async function columnCount(page: Page, heading: string): Promise<number> {
   return new Set(lefts).size
 }
 
-test('the desktop layout has 4 columns', async ({ page }) => {
+test('the desktop layout has 3 columns', async ({ page }) => {
   await openScenarioPage(page, 1280, 800)
-  expect(await columnCount(page, 'All L1 scenarios')).toBe(4)
+  expect(await columnCount(page, 'All L1 scenarios')).toBe(3)
 })
 
 test('the tablet layout has 2 columns', async ({ page }) => {
