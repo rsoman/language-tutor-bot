@@ -26,6 +26,29 @@ Dependencies point inward. A layer may import only the layers below it.
   Elsewhere, plain functions.
 - Wiring happens in `create_app()` and FastAPI dependencies, so tests can override any adapter.
 
+### Folder layout (B)
+
+Each kind of file has its own folder, and each folder has one file per area (`languages.py`,
+`conversations.py`), so a feature's pieces have the same name in every folder.
+
+```
+backend/src/tutor/
+  main.py        create_app() only: includes the routers and wires dependencies
+  config.py      settings (python.md, Config and secrets)
+  languages.py   the language registry (root CLAUDE.md rule 7 names this file)
+  schemas/       API request and response models (*In / *Out), plain data only
+  routers/       HTTP endpoints (FastAPI's controllers), one APIRouter per area
+  services/      business logic, added when an area has some
+  adapters/      the outside world (LLM provider, database, auth keys), each behind a Protocol
+```
+
+- No `utils/` or `helpers/` folder. A small helper lives next to the code that uses it, and a
+  module is named for what it does (python.md).
+- Schemas are separate from routers so a frontend type, a router and a test can import a model
+  without pulling in HTTP code.
+- The owner's models for LLM output and word lookup (root `CLAUDE.md`) go in `schemas/` too,
+  hand-written.
+
 ## Auth (B)
 
 - A FastAPI dependency checks the JWT against the provider's JWKS on each request and hands the

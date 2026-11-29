@@ -1,10 +1,11 @@
 # 006: Grammar topics (frontend, with the API contract stub)
 
-- **Status:** ready (built ahead of review, at Ravi's request, 2026-11-26)
+- **Status:** draft (scenarios for the owner's approval in a spec-only PR, 2026-11-28; code in PR #7)
 - **Owner:** Claude-generated (frontend, Pydantic models, a router that answers 501). The topic list,
   progress tracking and the pass mark are hand-written by Ravi.
 - **Phase:** 1
-- **Builds on:** spec 005 (PR #6)
+- **Builds on:** spec 005, scenario picker (spec-only PR #18, not merged yet; code in PR #6). This
+  spec only needs the mode tabs and the language and level choice from spec 002, which is on main.
 
 ## Goal
 
@@ -20,6 +21,8 @@ come in specs 007 and 008.
 - The lesson screen (spec 007) and the test and results screens (spec 008). Their routes exist here
   only as "not built yet" placeholders, so the links do not bounce to Conversation.
 - Keeping the ticked topics across reloads.
+- A combination test address with an unknown topic id. Spec 008 reads the address and decides.
+- Authentication and rate limits, while the endpoints only answer 501. They sit on the public allowlist under ADR 0005. The ADR's guard test fails if an allowlisted route answers anything but 501, so these endpoints cannot gain real logic without auth, 401 and 403 tests, and (for LLM endpoints) a per-user rate limit.
 
 ## Design source
 
@@ -46,12 +49,18 @@ combination test becomes a pinned bar at the bottom).
   grammar topics…". Failure: "Couldn't load grammar topics." with "Try again". Without a chosen
   language the spec 002 prompt shows (unchanged).
 - Progress line, from the API's numbers:
-  - `times_learned` 0: "Not started".
+  - `times_learned` 0, no `best_score`: "Not started".
+  - `times_learned` 0 with a score (tested without learning): "Not learned yet · best test
+    <correct>/<total>". The "Passed" badge follows `passed` as usual.
   - learned, no `best_score`: "Learned <n>× · no test yet".
   - learned with a score: "Learned <n>× · best test <correct>/<total>".
 - The learn action reads "Learn" when `times_learned` is 0, else "Learn again".
+- With no topics at the level the page says "No grammar topics for <level> yet."
 - Each checkbox is labelled "Include <title> in combination test". "Select all passed" ticks exactly
-  the passed topics (and unticks the others); "Clear" unticks all.
+  the passed topics (and unticks the others); it is disabled when no topic is passed. "Clear"
+  unticks all.
+- The combination test action reads "Choose topics first" and is disabled with nothing ticked, then
+  "Start test · 1 topic", "Start test · 2 topics" and so on.
 - Links:
   - Learn: `/grammar/topics/<id>/lesson` (spec 007).
   - Test: `/grammar/topics/<id>/test` (spec 008).
@@ -65,7 +74,8 @@ combination test becomes a pinned bar at the bottom).
 New router `backend/src/tutor/routers/grammar.py`; validates input, then answers 501
 `{"detail": "Grammar topics are not written yet"}`.
 
-`GET /grammar/topics?language=xx&level=L1` → `200 list[GrammarTopicOut]`
+`GET /grammar/topics?language=xx&level=L1` → `200 list[GrammarTopicOut]` once the owner writes the
+logic. This spec delivers the stub, which answers 501 to a valid request.
 
 ```json
 {
@@ -81,13 +91,20 @@ New router `backend/src/tutor/routers/grammar.py`; validates input, then answers
 - `title` is in the learner's language; `example` in the target language.
 - `best_score` is null until the learner has taken a test on the topic.
 - `passed` is decided by the server (the pass mark is not the frontend's business).
-- 422 for an unsupported language or a level outside it (shared `LanguageLevelIn`).
+- 422 for an unsupported language, a level outside it, or a missing parameter (shared
+  `LanguageLevelIn`). The language is checked first, so with an unsupported language the level is
+  not looked at.
 
-## Acceptance criteria
+## Test scenarios
+
+Approved by the owner in a spec-only PR before any code (`docs/conventions/testing.md`).
 
 Scenarios go in `frontend/e2e/features/006-grammar-topics.feature`, word for word. The fake API
-offers, for Examplish at L1: "Topic one" (learned 2×, best 8/10, passed), "Topic two" (learned
-1×, best 5/10), "Topic three" (not started).
+offers, for Examplish at L1: "Topic one" (`g-1`, learned 2×, best 8/10, passed), "Topic two"
+(`g-2`, learned 1×, best 5/10), "Topic three" (`g-3`, not started). For Samplese at S1 it offers one
+topic, "Samplese topic" (`g-s1`, not started).
+
+Shared setup:
 
 ```gherkin
 Feature: Grammar topics
@@ -95,7 +112,11 @@ Feature: Grammar topics
   Background:
     Given the learner has chosen "Examplish" at level "L1"
     And the grammar topics on offer are the fake set
+```
 
+### Positive
+
+```gherkin
   Scenario: The level's topics are listed
     When the learner opens Grammar
     Then the page shows the heading "L1 grammar topics"
@@ -113,12 +134,6 @@ Feature: Grammar topics
     Then the "Topic three" topic offers "Learn"
     And the "Topic one" topic offers "Learn again"
 
-  Scenario: The combination test needs at least one topic
-    When the learner opens Grammar
-    Then the combination test action reads "Choose topics first" and is disabled
-    When the learner ticks "Topic two"
-    Then the combination test action reads "Start test · 1 topic"
-
   Scenario: Select all passed and Clear
     When the learner opens Grammar
     And the learner ticks "Topic two"
@@ -127,33 +142,160 @@ Feature: Grammar topics
     When the learner picks "Clear"
     Then no topic is ticked
 
+  @smoke
   Scenario: Starting a combination test
     When the learner opens Grammar
     And the learner ticks "Topic one"
     And the learner ticks "Topic three"
     And the learner starts the combination test
     Then the address ends with "/grammar/test?topics=g-1,g-3"
+    And the page shows the heading "Combination test"
     And the "Grammar" mode tab is the current page
 
   Scenario: On a phone the combination test bar sits above the tab bar
     Given the learner uses a phone-sized screen
     When the learner opens Grammar
     Then the combination test bar is just above the mode tabs
+
+  Scenario: Learn opens the lesson page, which is not built yet
+    When the learner opens Grammar
+    And the learner picks "Learn" for "Topic three"
+    Then the address ends with "/grammar/topics/g-3/lesson"
+    And the page shows the heading "Lesson"
+    And the page shows "This part is not built yet."
+    And the "Grammar" mode tab is the current page
+
+  Scenario: Test opens the topic test page, which is not built yet
+    When the learner opens Grammar
+    And the learner picks "Test" for "Topic one"
+    Then the address ends with "/grammar/topics/g-1/test"
+    And the page shows the heading "Test"
+    And the "Grammar" mode tab is the current page
 ```
+
+### Negative
+
+```gherkin
+  Scenario: The combination test needs at least one topic
+    When the learner opens Grammar
+    Then the combination test action reads "Choose topics first" and is disabled
+    When the learner ticks "Topic two"
+    Then the combination test action reads "Start test · 1 topic"
+
+  Scenario: The learner can retry when topics fail to load
+    Given the grammar topics request fails once
+    When the learner opens Grammar
+    Then the page shows "Couldn't load grammar topics."
+    When the learner picks "Try again"
+    Then the topics listed are "Topic one, Topic two, Topic three"
+```
+
+### Edge cases
+
+```gherkin
+  Scenario: The test action counts two topics in the plural
+    When the learner opens Grammar
+    And the learner ticks "Topic one"
+    And the learner ticks "Topic two"
+    Then the combination test action reads "Start test · 2 topics"
+
+  Scenario: Changing the level clears the ticks
+    When the learner opens Grammar
+    And the learner ticks "Topic two"
+    And the learner changes the level to "L2"
+    Then no topic is ticked
+
+  Scenario: With no topics at the level the page says so
+    Given no grammar topics are on offer
+    When the learner opens Grammar
+    Then the page shows "No grammar topics for L1 yet."
+
+  Scenario: Select all passed is disabled when no topic is passed
+    Given no grammar topic on offer is passed
+    When the learner opens Grammar
+    Then "Select all passed" is disabled
+
+  Scenario: On a phone the combination test bar holds only the buttons
+    Given the learner uses a phone-sized screen
+    When the learner opens Grammar
+    Then the combination test bar holds only "Select all passed", "Clear" and the combination test action
+
+  Scenario: The learner sees that topics are loading
+    Given the grammar topics request is slow
+    When the learner opens Grammar
+    Then the page shows "Loading grammar topics…"
+
+  Scenario: Changing the language clears the ticks
+    When the learner opens Grammar
+    And the learner ticks "Topic two"
+    And the learner changes the language to "Samplese"
+    And the learner changes the language to "Examplish"
+    Then no topic is ticked
+
+  Scenario: A topic learned but never tested says so
+    Given "Topic two" has been learned 1× with no test yet
+    When the learner opens Grammar
+    Then the "Topic two" topic shows "Learned 1× · no test yet"
+
+  Scenario: A topic tested but never learned shows its score
+    Given "Topic three" has been tested 9/10 and passed without being learned
+    When the learner opens Grammar
+    Then the "Topic three" topic shows "Not learned yet · best test 9/10"
+    And the "Topic three" topic shows "Passed"
+    And the "Topic three" topic offers "Learn"
+
+  Scenario: The combination test lists topics in list order, not tick order
+    When the learner opens Grammar
+    And the learner ticks "Topic three"
+    And the learner ticks "Topic one"
+    And the learner starts the combination test
+    Then the address ends with "/grammar/test?topics=g-1,g-3"
+```
+
+### API (backend)
+
+These go in `backend/tests/features/006-grammar-topics.feature` (pytest-bdd). The endpoints are stubs, so a valid request answers 501 until the owner writes the logic. The steps pick a supported language and its levels come from the language registry, so no real language is named.
+
+```gherkin
+Feature: Grammar topics API contract
+
+  Scenario Outline: Topics need a supported language and level
+    When a client lists grammar topics in <language> at <level>
+    Then the API answers <status>
+      Examples:
+        | language                | level                    | status |
+        | a supported language    | one of its levels        | 501    |
+        | an unsupported language | any level (ignored)      | 422    |
+        | a supported language    | a level it does not have | 422    |
+        | a supported language    | no level at all          | 422    |
+        | no language at all      | one of its levels        | 422    |
+```
+
+The rows name values the steps take from the language registry: "a supported language" is any
+registered language and "one of its levels" any level it has, so no real language is written down.
+In the unsupported-language row the level is not looked at, because the language is checked first.
+In the no-language row the level is any registered level, sent without a `language` parameter.
+
+### Below the UI: backend and component tests
 
 Backend criteria (pytest, `backend/tests/test_grammar.py`):
 
-- [x] `GET /grammar/topics` with a supported language and level answers 501; an unsupported language or level answers 422.
-- [x] The OpenAPI schema lists `GrammarTopicOut` with `best_score` nullable.
+- [ ] `GET /grammar/topics` with a supported language and level answers 501 with
+      `{"detail": "Grammar topics are not written yet"}`; an unsupported language or level answers 422.
+- [ ] The OpenAPI schema lists `GrammarTopicOut` with `best_score` nullable.
+- [ ] The ADR 0005 guard test covers these routes: each answers 501 to valid input while it is on the public allowlist.
 
-Component tests (Vitest): loading and failure states; the three progress-line forms; a topic's
+Component tests (Vitest): loading and failure states; the four progress-line forms; a topic's
 example carries `lang`; "Start test · 2 topics" (plural); ticks are cleared when the level changes;
-the not-built-yet placeholder for a lesson link.
+the not-built-yet placeholder for a lesson link; without a chosen language the spec 002 prompt
+shows and no topics are requested.
 
-Other criteria:
+## Non-behavioural criteria
 
-- [x] All checks pass; axe finds no violations on Grammar with topics, at all three breakpoints.
-- [x] No real language in frontend code or tests.
+- [ ] Lint, format, types, build and tests pass in CI.
+- [ ] All checks pass; axe finds no violations on Grammar with topics, at all three breakpoints.
+- [ ] No real language in frontend code or tests.
+- [ ] At least 80% of changed lines covered.
 
 ## Decisions
 

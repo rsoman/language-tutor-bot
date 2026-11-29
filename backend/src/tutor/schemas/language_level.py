@@ -1,4 +1,4 @@
-"""Pieces shared by several routers."""
+"""The language and level pair that several request models share (specs 003 and 004)."""
 
 from typing import Self
 

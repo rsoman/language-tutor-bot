@@ -1,44 +1,18 @@
-"""Grammar topics API contract (spec 006).
+"""The grammar topics endpoint (spec 006, API contract).
 
-Claude-generated boilerplate: models and an endpoint that validates its input and then
-answers 501. Which topics exist, progress tracking and the pass mark are hand-written by
-the owner.
+Claude-generated boilerplate: the endpoint validates its input (schemas/grammar.py) and answers
+501. The owner replaces the 501 with the topics, progress tracking and the pass mark.
 """
 
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
-from pydantic import BaseModel, Field
 
-from tutor.routers.common import LanguageLevelIn
+from tutor.schemas.grammar import GrammarTopicOut, GrammarTopicsQuery
 
 router = APIRouter(prefix="/grammar", tags=["grammar"])
 
 NOT_WRITTEN_YET = "Grammar topics are not written yet"
-
-
-class GrammarTopicsQuery(LanguageLevelIn):
-    """The learner's language and level."""
-
-
-class ScoreOut(BaseModel):
-    """A test result, e.g. 8 of 10 correct."""
-
-    correct: int = Field(ge=0)
-    total: int = Field(ge=1)
-
-
-class GrammarTopicOut(BaseModel):
-    """One grammar topic and the learner's progress on it."""
-
-    id: str
-    title: str = Field(description="Topic name in the learner's own language")
-    example: str = Field(description="A short example in the target language")
-    times_learned: int = Field(ge=0, description="How often the learner took the lesson")
-    best_score: ScoreOut | None = Field(
-        default=None, description="Best test result; null until the first test"
-    )
-    passed: bool = Field(description="Whether the best score reaches the pass mark")
 
 
 @router.get("/topics")
