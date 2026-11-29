@@ -154,6 +154,7 @@
             "required": true,
             "schema": {
               "type": "string",
+              "maxLength": 16,
               "description": "Language code from GET /languages, e.g. 'xx'",
               "title": "Language"
             },
@@ -165,6 +166,7 @@
             "required": true,
             "schema": {
               "type": "string",
+              "maxLength": 16,
               "description": "One of that language's levels",
               "title": "Level"
             },

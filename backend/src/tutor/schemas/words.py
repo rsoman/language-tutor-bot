@@ -16,8 +16,8 @@ class WordLookupIn(BaseModel):
     # Plain data: the router checks language and level against the injected language registry
     # (tutor.languages.check_language_choice), so tests can use a made-up one.
 
-    language: str = Field(description="Language code from GET /languages, e.g. 'xx'")
-    level: str = Field(description="One of that language's levels")
+    language: str = Field(max_length=16, description="Language code from GET /languages, e.g. 'xx'")
+    level: str = Field(max_length=16, description="One of that language's levels")
     # Surrounding spaces are stripped before the length check, so a query of only spaces is
     # empty (422) and 60 characters with spaces around them still fit (spec 004).
     query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
