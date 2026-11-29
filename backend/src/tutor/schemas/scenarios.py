@@ -6,11 +6,15 @@ are hand-written by the owner, together with the endpoint's logic.
 
 from pydantic import BaseModel, Field
 
-from tutor.schemas.language_level import LanguageLevelIn
 
-
-class ScenariosQuery(LanguageLevelIn):
+class ScenariosQuery(BaseModel):
     """The learner's language and level. The answer also holds stretch scenarios."""
+
+    # Plain data: the router checks the pair against the injected language registry
+    # (tutor.languages.check_language_choice), so tests can use a made-up one.
+
+    language: str = Field(max_length=16, description="Language code from GET /languages, e.g. 'xx'")
+    level: str = Field(max_length=16, description="One of that language's levels")
 
 
 class ScenarioOut(BaseModel):

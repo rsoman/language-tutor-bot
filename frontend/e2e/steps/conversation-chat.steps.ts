@@ -169,8 +169,9 @@ When('the learner types {int} characters', async ({ page }, count: number) => {
   await page.keyboard.insertText('a'.repeat(count))
 })
 
+// Enter goes to whatever has focus: the message box, or the word help input (spec 004).
 When('the learner presses Enter', async ({ page }) => {
-  await messageBox(page).press('Enter')
+  await page.keyboard.press('Enter')
 })
 
 When('the learner presses Shift+Enter', async ({ page }) => {

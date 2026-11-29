@@ -37,9 +37,15 @@ export const LanguagesLanguagesGetResponse = zod.array(LanguagesLanguagesGetResp
  * Starts a conversation and returns the tutor's opening message.
  * @summary Start Conversation
  */
+export const startConversationConversationsPostBodyLanguageMax = 16;
+
+export const startConversationConversationsPostBodyLevelMax = 16;
+
+
+
 export const StartConversationConversationsPostBody = zod.object({
-  "language": zod.string().describe('Language code from GET /languages, e.g. \'xx\''),
-  "level": zod.string().describe('One of that language\'s levels'),
+  "language": zod.string().max(startConversationConversationsPostBodyLanguageMax).describe('Language code from GET /languages, e.g. \'xx\''),
+  "level": zod.string().max(startConversationConversationsPostBodyLevelMax).describe('One of that language\'s levels'),
   "scenario_id": zod.union([zod.string(),zod.null()]).optional().describe('A scenario id from GET /scenarios; none for free conversation')
 }).describe('Starts a conversation in one language at one of its levels.')
 
@@ -51,7 +57,7 @@ export const StartConversationConversationsPostResponse = zod.unknown()
  * @summary Take Turn
  */
 export const TakeTurnConversationsConversationIdTurnsPostParams = zod.object({
-  "conversation_id": zod.string()
+  "conversation_id": zod.uuid()
 })
 
 export const takeTurnConversationsConversationIdTurnsPostBodyMessageMin = 1;
@@ -70,14 +76,18 @@ export const TakeTurnConversationsConversationIdTurnsPostResponse = zod.unknown(
  * Looks up one word. 404 when nothing matches (once the logic exists).
  * @summary Lookup Word
  */
+export const lookupWordWordsLookupGetQueryLanguageMax = 16;
+
+export const lookupWordWordsLookupGetQueryLevelMax = 16;
+
 export const lookupWordWordsLookupGetQueryQueryMin = 1;
 export const lookupWordWordsLookupGetQueryQueryMax = 60;
 
 
 
 export const LookupWordWordsLookupGetQueryParams = zod.object({
-  "language": zod.string().describe('Language code from GET /languages, e.g. \'xx\''),
-  "level": zod.string().describe('One of that language\'s levels'),
+  "language": zod.string().max(lookupWordWordsLookupGetQueryLanguageMax).describe('Language code from GET /languages, e.g. \'xx\''),
+  "level": zod.string().max(lookupWordWordsLookupGetQueryLevelMax).describe('One of that language\'s levels'),
   "query": zod.string().min(lookupWordWordsLookupGetQueryQueryMin).max(lookupWordWordsLookupGetQueryQueryMax)
 })
 
@@ -88,9 +98,15 @@ export const LookupWordWordsLookupGetResponse = zod.unknown()
  * Scenarios at the learner's level, plus stretch scenarios at another level.
  * @summary List Scenarios
  */
+export const listScenariosScenariosGetQueryLanguageMax = 16;
+
+export const listScenariosScenariosGetQueryLevelMax = 16;
+
+
+
 export const ListScenariosScenariosGetQueryParams = zod.object({
-  "language": zod.string().describe('Language code from GET /languages, e.g. \'xx\''),
-  "level": zod.string().describe('One of that language\'s levels')
+  "language": zod.string().max(listScenariosScenariosGetQueryLanguageMax).describe('Language code from GET /languages, e.g. \'xx\''),
+  "level": zod.string().max(listScenariosScenariosGetQueryLevelMax).describe('One of that language\'s levels')
 })
 
 export const ListScenariosScenariosGetResponseItem = zod.object({
@@ -110,9 +126,15 @@ export const ListScenariosScenariosGetResponse = zod.array(ListScenariosScenario
  * The grammar topics of one level, in teaching order.
  * @summary List Topics
  */
+export const listTopicsGrammarTopicsGetQueryLanguageMax = 16;
+
+export const listTopicsGrammarTopicsGetQueryLevelMax = 16;
+
+
+
 export const ListTopicsGrammarTopicsGetQueryParams = zod.object({
-  "language": zod.string().describe('Language code from GET /languages, e.g. \'xx\''),
-  "level": zod.string().describe('One of that language\'s levels')
+  "language": zod.string().max(listTopicsGrammarTopicsGetQueryLanguageMax).describe('Language code from GET /languages, e.g. \'xx\''),
+  "level": zod.string().max(listTopicsGrammarTopicsGetQueryLevelMax).describe('One of that language\'s levels')
 })
 
 export const listTopicsGrammarTopicsGetResponseTimesLearnedMin = 0;

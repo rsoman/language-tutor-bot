@@ -4,19 +4,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from tutor.languages import LANGUAGES, LanguageProfile
+from tutor.languages import LanguageProfile, get_language_registry
 from tutor.schemas.languages import LanguageOut, LevelOut
 
 router = APIRouter()
-
-
-def get_language_registry() -> dict[str, LanguageProfile]:
-    """The languages the app offers, by code.
-
-    A FastAPI dependency, so tests can swap in a made-up registry with
-    `app.dependency_overrides` (architecture.md: wiring through create_app and dependencies).
-    """
-    return LANGUAGES
 
 
 @router.get("/languages")

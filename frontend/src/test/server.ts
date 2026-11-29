@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 
 import { EXAMPLISH, SAMPLESE } from './fakeLanguages'
+import { conversationId } from './conversationIds'
 
 export const fakeScenarios = [
   {
@@ -42,7 +43,10 @@ export const server = setupServer(
   http.get('*/api/languages', () => HttpResponse.json([EXAMPLISH, SAMPLESE])),
   http.post('*/api/conversations', () =>
     HttpResponse.json(
-      { id: 'c-1', opening: { text: 'Fake opening', translation: 'Fake opening translation' } },
+      {
+        id: conversationId(1),
+        opening: { text: 'Fake opening', translation: 'Fake opening translation' },
+      },
       { status: 201 },
     ),
   ),

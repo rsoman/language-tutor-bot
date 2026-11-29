@@ -8,6 +8,8 @@
  */
 import { test as base, createBdd } from 'playwright-bdd'
 
+import { conversationId } from '../../src/test/conversationIds'
+
 export type FakeLevel = { code: string; rank: number }
 
 export type FakeLanguage = {
@@ -100,6 +102,14 @@ export type FakeApi = {
   scenarios: FakeScenario[]
   /** The scenario_id of every POST /api/conversations, in order (null for none). */
   conversationScenarios: (string | null)[]
+  /** How many of the next word lookups should fail with a 500. */
+  lookupFailuresLeft: number
+  /** Queries whose lookup is held until a later lookup has answered (or the scenario ends). */
+  slowQueries: string[]
+  /** The query of every word lookup the fake dictionary received, oldest first. */
+  receivedQueries: string[]
+  /** The queries the fake dictionary has answered, in the order it answered them. */
+  answeredQueries: string[]
   grammarTopics: FakeGrammarTopic[]
   /** When true, /api/languages answers with JSON of the wrong shape. */
   wrongShape: boolean
@@ -126,6 +136,10 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         dictionary: {},
         scenarios: [],
         conversationScenarios: [],
+        lookupFailuresLeft: 0,
+        slowQueries: [],
+        receivedQueries: [],
+        answeredQueries: [],
         grammarTopics: [],
         wrongShape: false,
         slow: false,
@@ -169,7 +183,7 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         api.conversationScenarios.push(body.scenario_id ?? null)
         await route.fulfill({
           status: 201,
-          json: { id: `c-${conversationCount}`, opening: api.opening },
+          json: { id: conversationId(conversationCount), opening: api.opening },
         })
       })
       await page.route('**/api/conversations/*/turns', async (route) => {
@@ -189,14 +203,40 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         }
         await route.fulfill({ json: { feedback: api.feedback, reply: api.reply } })
       })
+      // A slow lookup waits for the next lookup to answer, so its answer arrives late.
+      let releaseHeldLookups: () => void = () => {}
+      let nextLookupAnswered = new Promise<void>((resolve) => {
+        releaseHeldLookups = resolve
+      })
       await page.route('**/api/words/lookup?*', async (route) => {
         const query = new URL(route.request().url()).searchParams.get('query') ?? ''
+        api.receivedQueries.push(query)
+        if (api.lookupFailuresLeft > 0) {
+          api.lookupFailuresLeft -= 1
+          await route.fulfill({ status: 500, body: 'fake failure' })
+          return
+        }
+        if (api.slowQueries.includes(query)) {
+          const released = await Promise.race([
+            nextLookupAnswered.then(() => true),
+            slowDone.then(() => false),
+          ])
+          if (!released) {
+            await route.abort().catch(() => {})
+            return
+          }
+        }
         const word = api.dictionary[query]
         if (word) {
           await route.fulfill({ json: word })
         } else {
           await route.fulfill({ status: 404, json: { detail: 'No match' } })
         }
+        api.answeredQueries.push(query)
+        releaseHeldLookups()
+        nextLookupAnswered = new Promise<void>((resolve) => {
+          releaseHeldLookups = resolve
+        })
       })
       await page.route('**/api/scenarios?*', async (route) => {
         await route.fulfill({ json: api.scenarios })

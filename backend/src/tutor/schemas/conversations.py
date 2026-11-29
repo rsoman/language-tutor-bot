@@ -9,12 +9,16 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from tutor.schemas.language_level import LanguageLevelIn
 
-
-class ConversationIn(LanguageLevelIn):
+class ConversationIn(BaseModel):
     """Starts a conversation in one language at one of its levels."""
 
+    # Plain data: the router checks the pair against the injected language registry
+    # (tutor.languages.check_language_choice), so tests can use a made-up one.
+
+    # 16 characters fit codes from any level system, not only CEFR's two (spec 003, security.md).
+    language: str = Field(max_length=16, description="Language code from GET /languages, e.g. 'xx'")
+    level: str = Field(max_length=16, description="One of that language's levels")
     scenario_id: str | None = Field(
         default=None, description="A scenario id from GET /scenarios; none for free conversation"
     )
