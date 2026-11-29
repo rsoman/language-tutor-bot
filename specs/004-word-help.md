@@ -1,6 +1,6 @@
 # 004: Word help (frontend, with the API contract stub)
 
-- **Status:** draft (scenarios for the owner's approval in a spec-only PR, 2026-11-28; code in PR #5)
+- **Status:** approved (spec-only PR #17, 2026-11-28); amended at the owner's request in PR #5 (2026-11-29)
 - **Owner:** Claude-generated (frontend, the request model, a router that answers 501). The response
   model and looking words up (word data, retrieval) are hand-written by Ravi (his decision,
   2026-11-27).
@@ -48,6 +48,10 @@ a bottom sheet").
   " · ", in the order the API sends them. The UI never names a feature itself (D0003).
 - "Insert into my message" adds the headword to the end of the message box (with a space if the box
   is not empty), closes the popover and puts focus back in the message box.
+- If the word would push the message past its 500-character limit (spec 003), "Insert into my
+  message" is disabled and the result says "Your message is too long to add this word." Pasting
+  into the message box is already capped by the box's own limit. (Owner's decision on the PR #5
+  review, 2026-11-29.)
 
 ## API contract
 
@@ -219,6 +223,13 @@ Feature: Word help
     And the learner looks up "coffee"
     Then the word help shows "Looking up…"
 
+  Scenario: A word that would not fit in the message is not inserted
+    When the learner types 495 characters
+    And the learner opens word help
+    And the learner looks up "coffee"
+    Then the "Insert into my message" button in word help is disabled
+    And the word help shows "Your message is too long to add this word."
+
   Scenario: Features keep the order the API sends them in
     Given the dictionary knows "tea" as "the-tea", a "noun" with "plural" "the-teas" and "gender" "neuter"
     When the learner opens word help
@@ -241,6 +252,8 @@ Feature: Word lookup API contract
         | a supported language    | one of its levels        | 501    |
         | an unsupported language | any level (ignored)      | 422    |
         | a supported language    | a level it does not have | 422    |
+        | a 17-character language | any level (ignored)      | 422    |
+        | a supported language    | a 17-character level     | 422    |
 
   Scenario Outline: A query is 1 to 60 characters and not only spaces
     When a client looks up <query> in a supported language at one of its levels
@@ -261,7 +274,7 @@ Feature: Word lookup API contract
 Backend criteria (pytest, `backend/tests/test_words.py`):
 
 - [ ] A valid lookup answers 501.
-- [ ] An unsupported language, a level outside the language, an empty query, a query of only spaces, or a query over 60 characters answers 422. Surrounding spaces are stripped before the 1 to 60 check.
+- [ ] An unsupported language, a level outside the language, a language or level over 16 characters (security.md, same limits as spec 003), an empty query, a query of only spaces, or a query over 60 characters answers 422. Surrounding spaces are stripped before the 1 to 60 check.
 - [ ] The OpenAPI schema lists the lookup's parameters `language`, `level` and `query`. (The response
       model is Ravi's; this criterion replaced "lists `WordOut` with `features` as a list of
       `{name, value}`" after his decision on 2026-11-27.)
@@ -269,7 +282,8 @@ Backend criteria (pytest, `backend/tests/test_words.py`):
 
 Component tests (Vitest): the "Looking up…" state; the failure state with "Try again"; a word with
 no features and no example shows only the headword and part of speech; inserting into an empty box
-adds no leading space; the lightbulb's `aria-expanded`.
+adds no leading space; the lightbulb's `aria-expanded`; "Try again" repeats the failed word even
+after the learner edits the input; a word that would not fit disables "Insert into my message".
 
 ## Non-behavioural criteria
 

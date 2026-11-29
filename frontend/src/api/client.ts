@@ -2,16 +2,36 @@
 // The Zod schemas in generated/schemas.ts come from the backend's OpenAPI schema
 // (`pnpm gen:api`, ADR 0004). Never edit them by hand. Responses with a generated schema are
 // parsed with it, so a response with the wrong shape fails like any other failed request.
-// Exception: the tutor's output schemas are hand-written in tutorTypes.ts until the owner's
+// Exception: the tutor's output and word lookup schemas are hand-written in tutorTypes.ts until the owner's
 // backend models exist. They are parsed the same way.
 import type { z } from 'zod'
 
-import { LanguagesLanguagesGetResponse } from './generated/schemas'
-import { ConversationSchema, TurnSchema, type Conversation, type Turn } from './tutorTypes'
+import {
+  LanguagesLanguagesGetResponse,
+  LookupWordWordsLookupGetQueryParams,
+} from './generated/schemas'
+import {
+  ConversationSchema,
+  TurnSchema,
+  WordSchema,
+  type Conversation,
+  type Turn,
+  type Word,
+} from './tutorTypes'
 
-export type { Conversation, Feedback, Segment, TutorMessage, Turn } from './tutorTypes'
+export type { Conversation, Feedback, Segment, TutorMessage, Turn, Word } from './tutorTypes'
 
 export type Language = z.infer<typeof LanguagesLanguagesGetResponse>[number]
+
+/** An API error that keeps the HTTP status, so callers can tell "not found" from a failure. */
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
 
 // In development Vite forwards /api/* to the FastAPI app (see vite.config.ts).
 function apiUrl(path: string): string {
@@ -21,7 +41,7 @@ function apiUrl(path: string): string {
 async function getJson(path: string): Promise<unknown> {
   const response = await fetch(apiUrl(path))
   if (!response.ok) {
-    throw new Error(`GET ${path} failed with status ${response.status}`)
+    throw new ApiError(`GET ${path} failed with status ${response.status}`, response.status)
   }
   return response.json()
 }
@@ -33,7 +53,7 @@ async function postJson(path: string, body: unknown): Promise<unknown> {
     body: JSON.stringify(body),
   })
   if (!response.ok) {
-    throw new Error(`POST ${path} failed with status ${response.status}`)
+    throw new ApiError(`POST ${path} failed with status ${response.status}`, response.status)
   }
   return response.json()
 }
@@ -49,4 +69,11 @@ export async function startConversation(language: string, level: string): Promis
 export async function sendTurn(conversationId: string, message: string): Promise<Turn> {
   const path = `/conversations/${encodeURIComponent(conversationId)}/turns`
   return TurnSchema.parse(await postJson(path, { message }))
+}
+
+export async function lookupWord(language: string, level: string, query: string): Promise<Word> {
+  // The generated schema holds the backend's limits, so a request it would reject is not sent.
+  const checked = LookupWordWordsLookupGetQueryParams.parse({ language, level, query })
+  const params = new URLSearchParams(checked)
+  return WordSchema.parse(await getJson(`/words/lookup?${params.toString()}`))
 }

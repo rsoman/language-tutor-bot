@@ -1,7 +1,7 @@
-// Hand-written Zod schemas for the tutor's output (spec 003), the one exception to "API schemas
+// Hand-written Zod schemas for the tutor's output (spec 003) and word lookups (spec 004), the one exception to "API schemas
 // are generated" (root CLAUDE.md, react.md). The owner writes these backend models by hand,
 // together with the tutor logic, so they are not in the OpenAPI schema yet. This file mirrors
-// the contract in specs/003-conversation-chat.md, and the client parses responses with it so a
+// the contracts in specs/003-conversation-chat.md and specs/004-word-help.md, and the client parses responses with it so a
 // wrong shape is a failed request (react.md). When the owner's models land, delete this file
 // and use the generated schemas like the others (`pnpm gen:api` shows any drift as type errors).
 import { z } from 'zod'
@@ -41,8 +41,25 @@ export const TurnSchema = z.object({
   reply: TutorMessageSchema,
 })
 
+/** One grammatical feature the language's profile declares, e.g. a plural (D0003). */
+export const WordFeatureSchema = z.object({
+  name: z.string(),
+  value: z.string(),
+})
+
+/** GET /words/lookup answers with this: the best match, in the target language. */
+export const WordSchema = z.object({
+  headword: z.string(),
+  part_of_speech: z.string(),
+  features: z.array(WordFeatureSchema),
+  // An example sentence in the target language, with its translation.
+  example: TutorMessageSchema.nullable(),
+})
+
 export type TutorMessage = z.infer<typeof TutorMessageSchema>
 export type Segment = z.infer<typeof SegmentSchema>
 export type Feedback = z.infer<typeof FeedbackSchema>
 export type Conversation = z.infer<typeof ConversationSchema>
 export type Turn = z.infer<typeof TurnSchema>
+export type WordFeature = z.infer<typeof WordFeatureSchema>
+export type Word = z.infer<typeof WordSchema>

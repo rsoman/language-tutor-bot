@@ -26,6 +26,10 @@ VALID_REQUESTS: dict[tuple[str, str], dict[str, Any]] = {
         "url": "/conversations/3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90/turns",
         "json": {"message": "Hello"},
     },
+    ("GET", "/words/lookup"): {
+        "url": "/words/lookup",
+        "params": {"language": "xx", "level": "L1", "query": "word"},
+    },
 }
 
 
@@ -55,5 +59,7 @@ def test_every_listed_stub_answers_501_to_valid_input(
     fake_registry_client: TestClient, stub: PublicStub
 ) -> None:
     request = VALID_REQUESTS[(stub.method, stub.path)]
-    response = fake_registry_client.request(stub.method, request["url"], json=request["json"])
+    response = fake_registry_client.request(
+        stub.method, request["url"], params=request.get("params"), json=request.get("json")
+    )
     assert response.status_code == 501, f"{stub.spec}: real logic needs auth first (ADR 0005)"
