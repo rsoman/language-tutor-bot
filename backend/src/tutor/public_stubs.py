@@ -19,4 +19,9 @@ class PublicStub:
     spec: str
 
 
-PUBLIC_STUBS: tuple[PublicStub, ...] = ()
+PUBLIC_STUBS: tuple[PublicStub, ...] = (
+    PublicStub("POST", "/conversations", spec="specs/003-conversation-chat.md"),
+    PublicStub(
+        "POST", "/conversations/{conversation_id}/turns", spec="specs/003-conversation-chat.md"
+    ),
+)
