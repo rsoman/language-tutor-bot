@@ -54,6 +54,7 @@ Given(
   async ({ fakeApi }, original: string, replacement: string, sentence: string) => {
     fakeApi.feedback = [
       {
+        id: 'f-1',
         kind: 'grammar_error',
         original,
         replacement,
@@ -69,6 +70,7 @@ Given(
   async ({ fakeApi }, original: string, replacement: string, sentence: string) => {
     fakeApi.feedback = [
       {
+        id: 'f-2',
         kind: 'new_word',
         original,
         replacement,
@@ -84,6 +86,7 @@ Given(
   async ({ fakeApi }, question: string) => {
     fakeApi.feedback = [
       {
+        id: 'f-3',
         kind: 'unclear_word',
         original: null,
         replacement: null,
@@ -99,6 +102,7 @@ Given(
   async ({ fakeApi }, original: string, replacement: string, sentence: string) => {
     fakeApi.feedback = [
       {
+        id: 'f-4',
         kind: 'known_word',
         original,
         replacement,
@@ -114,6 +118,7 @@ Given(
   async ({ fakeApi }) => {
     fakeApi.feedback = [
       {
+        id: 'f-5',
         kind: 'new_word',
         original: 'apple',
         replacement: 'the-apple',
@@ -121,6 +126,7 @@ Given(
         corrected_sentence: segmentsAround('I eat the-apple.', 'the-apple'),
       },
       {
+        id: 'f-6',
         kind: 'grammar_error',
         original: 'eat',
         replacement: 'eats',

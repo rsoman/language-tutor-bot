@@ -83,6 +83,29 @@ describe('ConversationScreen', () => {
     expect(await screen.findByText("Couldn't start a conversation.")).toBeInTheDocument()
   })
 
+  test('a turn answer whose feedback card has no id is a failed send', async () => {
+    const cardWithoutId = {
+      kind: 'new_word',
+      original: 'apple',
+      replacement: 'the-apple',
+      explanation: null,
+      corrected_sentence: null,
+    }
+    server.use(
+      http.post('*/api/conversations/:id/turns', () =>
+        HttpResponse.json({
+          feedback: [cardWithoutId],
+          reply: { text: 'Reply after a card without id', translation: null },
+        }),
+      ),
+    )
+    const user = userEvent.setup()
+    openConversation()
+    await screen.findByText('Fake opening')
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Hello{Enter}')
+    expect(await screen.findByText(/Not sent/)).toBeInTheDocument()
+  })
+
   test('a turn answer with the wrong shape is a failed send', async () => {
     server.use(
       http.post('*/api/conversations/:id/turns', () =>
