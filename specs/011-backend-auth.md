@@ -1,0 +1,336 @@
+# 011: Backend auth (checking Neon Auth tokens)
+
+- **Status:** draft
+- **Owner:** hand-written by Ravi (all backend code: settings, the auth adapter, the current-user
+  dependency, the `User` model, `GET /me`, the route protection). Claude writes the tests from the
+  scenarios below (owner's decision, 2026-11-29).
+- **Phase:** 1
+- **Builds on:** ADR 0003 (Neon Auth), ADR 0005 (public stubs until auth). Specs 003 to 006 are on
+  main with their 501 stubs. The login screens are spec 012.
+
+## Goal
+
+The backend knows who is calling. Every endpoint except `GET /health` and `GET /languages` needs a
+valid Neon Auth token, and answers 401 without one. Routers receive a plain `User`, never a token.
+This ends the ADR 0005 exception: the stubs leave the public allowlist.
+
+## Out of scope
+
+- The login, sign-up, password reset and sign-out screens (spec 012). Neon Auth runs those flows;
+  the backend takes no part in them.
+- 403 tests. No endpoint holds user data yet. Each feature spec adds its 403 tests when its
+  endpoints get real data (owner's decision, 2026-11-29; see Decisions).
+- App tables that reference `neon_auth.user`, and any database connection. Checking a token needs
+  only the JWKS.
+- Per-user rate limits (`security.md`). They come with the first LLM endpoint that has real logic.
+- Production email sender and the Neon Auth production checklist (pre-launch list).
+- Moving the language choice from `localStorage` to the user profile (follow-up spec).
+- MFA and passkeys (ADR 0003: not available in Neon Auth yet).
+
+## How the token gets here
+
+Verified in Neon's docs on 2026-11-29 ([JWT guide](https://neon.com/docs/auth/guides/plugins/jwt),
+[authentication flow](https://neon.com/docs/auth/authentication-flow)):
+
+- Neon Auth's session cookie (`__Secure-neon-auth.session_token`) is an opaque token, not a JWT, so
+  this backend cannot check it.
+- The frontend asks the Neon Auth SDK for a JWT (`authClient.getSession()`), keeps it in memory,
+  and sends it as `Authorization: Bearer <jwt>` on every API call (spec 012).
+- Tokens expire after 15 minutes. The SDK fetches a fresh one when the cached one is about to expire.
+- Keys are published at `<Neon Auth URL>/.well-known/jwks.json`. Tokens are signed with EdDSA
+  (Ed25519). `iss` and `aud` are both the **origin** of the Neon Auth URL, not the full URL.
+
+ADR 0003's same-origin rule still holds: it keeps Neon Auth's own cookies working for the SDK.
+
+## Configuration
+
+- `TUTOR_NEON_AUTH_URL`: the Neon Auth URL of the environment (dev and prod are separate Neon
+  projects, ADR 0002). No default. The app refuses to start without it, except in the `test`
+  environment, where tests supply a fake key set.
+- Issuer and audience are derived from it (its origin), not configured separately, so they cannot
+  drift apart.
+
+## Token check (the auth adapter)
+
+A request is signed in only if all of these hold. Otherwise the answer is 401.
+
+1. It has an `Authorization` header with the `Bearer` scheme (case-insensitive) and one token.
+   Tokens in the query string or in cookies are ignored.
+2. The token's header names algorithm `EdDSA`. Any other algorithm, `none` included, is rejected
+   before any signature check.
+3. Its `kid` is in the key set and the signature verifies with that key.
+4. `iss` and `aud` equal the configured origin.
+5. `exp` is in the future. If `nbf` is present, it is not in the future. Allowed clock skew:
+   30 seconds (open question for the owner).
+6. `sub` is present and not empty.
+
+Key set handling:
+
+- The key set is fetched on first use and kept in memory.
+- A token whose `kid` is not in the cached set makes the adapter fetch the key set again, at most
+  once per 60 seconds, so random `kid` values cannot make it hammer Neon. Still unknown: 401.
+- If the key set cannot be fetched and none is cached: 503.
+
+The adapter sits behind a `Protocol` (architecture.md: auth is something we may swap, ADR 0003's
+Cognito fallback). Tests replace it, or its key-set source, through a FastAPI dependency override,
+so no test touches the network or the real clock.
+
+## API contract
+
+### Protected by default
+
+Every route is protected unless it is on the public list. The list lives in one module and holds:
+
+| Route | Why public |
+|---|---|
+| `GET /health` | Load balancer and uptime checks |
+| `GET /languages` | Plain reference data. The frontend also needs it before sign-in is checked |
+
+`public_stubs.py` (ADR 0005) is emptied and removed. These routes become protected, and still
+answer 501 once signed in, so the frontend contract does not change:
+
+| Route | Spec |
+|---|---|
+| `POST /conversations` | 003 |
+| `POST /conversations/{conversation_id}/turns` | 003 |
+| `GET /words/lookup` | 004 |
+| `GET /scenarios` | 005 |
+| `GET /grammar/topics` | 006 |
+
+A route added later is protected unless someone adds it to the public list, which needs a reason in
+its spec.
+
+### Failure answers
+
+- `401` `{"detail": "Not signed in"}` with header `WWW-Authenticate: Bearer`. Every reason in
+  "Token check" gets this same answer, so a caller cannot probe which check failed.
+- `503` `{"detail": "Sign-in check unavailable"}` when the key set cannot be fetched and none is
+  cached.
+- On a protected route, auth runs before input validation: a request without a token and with bad
+  input gets 401, not 422.
+
+### `GET /me`
+
+The signed-in user, so the frontend can show who is signed in and tests have a simple protected
+route that does not answer 501.
+
+```json
+{ "id": "<the token's sub>", "email": "learner@example.com" }
+```
+
+- `id` is the token's `sub`, which is the user's id in `neon_auth.user`.
+- `email` is the token's `email` claim, or `null` if the token has none.
+- Ravi writes the response model. The frontend type is generated from OpenAPI.
+
+## Test scenarios
+
+Approved by the owner before any code (`docs/conventions/testing.md`), walked through in Q&A first.
+
+Scenarios go in `backend/tests/features/011-backend-auth.feature`, word for word. The fake key set
+holds one Ed25519 key, `key-1`. A "valid token" is signed with `key-1`, has the configured issuer
+and audience, `sub` `user-1`, `email` `learner@example.com`, and expires in 10 minutes. The clock
+is fixed.
+
+```gherkin
+Feature: Backend auth
+
+  Background:
+    Given the auth service publishes the key "key-1"
+```
+
+### Positive
+
+```gherkin
+  @smoke
+  Scenario: A signed-in learner sees who they are
+    Given the learner has a valid token
+    When the learner calls GET /me
+    Then the response status is 200
+    And the response has id "user-1" and email "learner@example.com"
+
+  Scenario: A token without an email still signs the learner in
+    Given the learner has a valid token without an email
+    When the learner calls GET /me
+    Then the response status is 200
+    And the response has id "user-1" and no email
+
+  Scenario Outline: Signed-in calls reach the stubs, which still answer 501
+    Given the learner has a valid token
+    When the learner calls <route> with valid input
+    Then the response status is 501
+
+    Examples:
+      | route                                       |
+      | POST /conversations                         |
+      | POST /conversations/{conversation_id}/turns |
+      | GET /words/lookup                           |
+      | GET /scenarios                              |
+      | GET /grammar/topics                         |
+
+  Scenario Outline: Public routes need no token
+    Given the learner has no token
+    When the learner calls <route>
+    Then the response status is 200
+
+    Examples:
+      | route          |
+      | GET /health    |
+      | GET /languages |
+
+  Scenario: A token signed with a newly published key is accepted
+    Given the auth service also publishes the key "key-2" after the backend cached its keys
+    And the learner has a valid token signed with "key-2"
+    When the learner calls GET /me
+    Then the response status is 200
+```
+
+### Negative
+
+```gherkin
+  Scenario Outline: Protected routes refuse a call without a token
+    Given the learner has no token
+    When the learner calls <route> with valid input
+    Then the response status is 401
+    And the response says "Not signed in"
+    And the response asks for a Bearer token
+
+    Examples:
+      | route                                       |
+      | GET /me                                     |
+      | POST /conversations                         |
+      | POST /conversations/{conversation_id}/turns |
+      | GET /words/lookup                           |
+      | GET /scenarios                              |
+      | GET /grammar/topics                         |
+
+  Scenario Outline: A bad token is refused with the same answer
+    Given the learner has a token that <problem>
+    When the learner calls GET /me
+    Then the response status is 401
+    And the response says "Not signed in"
+
+    Examples:
+      | problem                                      |
+      | expired a minute ago                         |
+      | was issued by another auth service           |
+      | is meant for another audience                |
+      | is signed with a key the service never published |
+      | has a changed payload after signing          |
+      | uses algorithm "none"                        |
+      | uses algorithm "HS256" with the public key as secret |
+      | has no subject                               |
+      | is not a JWT at all                          |
+
+  Scenario Outline: A malformed Authorization header is refused
+    Given the learner sends the Authorization header "<header>"
+    When the learner calls GET /me
+    Then the response status is 401
+
+    Examples:
+      | header                    |
+      | Basic dXNlcjpwYXNz        |
+      | Bearer                    |
+      | Bearer <valid> <valid>    |
+      | <valid>                   |
+
+  Scenario: A token in the query string is ignored
+    Given the learner has a valid token
+    When the learner calls GET /me with the token in the query string and no header
+    Then the response status is 401
+
+  Scenario: A token in a cookie is ignored
+    Given the learner has a valid token
+    When the learner calls GET /me with the token in a cookie and no header
+    Then the response status is 401
+
+  Scenario: The auth service cannot be reached before any key is cached
+    Given the auth service cannot be reached
+    And the backend has no cached keys
+    And the learner has a valid token
+    When the learner calls GET /me
+    Then the response status is 503
+    And the response says "Sign-in check unavailable"
+
+  Scenario: Without a token, bad input still gets 401 and not 422
+    Given the learner has no token
+    When the learner calls POST /conversations with an unsupported language
+    Then the response status is 401
+```
+
+### Edge cases
+
+```gherkin
+  Scenario: A token within the allowed clock skew is accepted
+    Given the learner has a valid token that expired 20 seconds ago
+    When the learner calls GET /me
+    Then the response status is 200
+
+  Scenario: A token just past the allowed clock skew is refused
+    Given the learner has a valid token that expired 31 seconds ago
+    When the learner calls GET /me
+    Then the response status is 401
+
+  Scenario: A token that is not valid yet is refused
+    Given the learner has a valid token that becomes valid in 5 minutes
+    When the learner calls GET /me
+    Then the response status is 401
+
+  Scenario: The Bearer scheme is read regardless of case
+    Given the learner sends a valid token with the scheme "bearer"
+    When the learner calls GET /me
+    Then the response status is 200
+
+  Scenario: Unknown key ids do not make the backend fetch keys on every call
+    Given the backend has cached its keys
+    When the learner calls GET /me 5 times with tokens signed by unknown keys within a minute
+    Then every response status is 401
+    And the backend fetched the keys again at most once
+
+  Scenario: Cached keys keep working when the auth service goes down
+    Given the backend has cached its keys
+    And the auth service cannot be reached
+    And the learner has a valid token
+    When the learner calls GET /me
+    Then the response status is 200
+
+  Scenario: A new route is protected unless it is on the public list
+    Given the app has a route that is not on the public list
+    When the learner calls it without a token
+    Then the response status is 401
+```
+
+The last scenario replaces the ADR 0005 guard test: a unit test walks every route in the OpenAPI
+schema and fails if one that is not on the public list answers anything but 401 without a token.
+
+Unit tests (pytest) cover what would make the feature file noisy: settings refuse to start without
+`TUTOR_NEON_AUTH_URL` outside `test`, issuer and audience are the URL's origin, and the 401 answer
+never contains the token or the failed check.
+
+## Non-behavioural criteria
+
+- [ ] Lint, format, types, build and tests pass in CI.
+- [ ] At least 80% of changed lines covered.
+- [ ] No test touches the network or the real clock.
+- [ ] Tokens never appear in logs or error answers.
+- [ ] The JWT library is a new dependency: one-line reason in the PR.
+- [ ] `public_stubs.py` and its guard test are removed; ADR 0005 is marked done.
+- [ ] OpenAPI declares the Bearer scheme, so generated frontend types and docs show it.
+
+## Decisions
+
+- ADR 0003 (Neon Auth, same origin). This spec adds what the ADR did not say: the backend gets a
+  Bearer JWT, because the session cookie is opaque (Neon docs above).
+- ADR 0005 is marked done by the code PR: no stubs stay public.
+- **401 tests now, 403 tests later** (owner, 2026-11-29). An exception to `security.md`'s "every
+  protected endpoint has 401 and 403 tests", because no endpoint owns data yet. The first spec
+  whose endpoint returns a user's own data adds its 403 tests.
+- **Backend code is hand-written by Ravi; Claude writes the tests** (owner, 2026-11-29).
+
+## Notes
+
+Open questions for the owner, before the spec PR:
+
+- Allowed clock skew: 30 seconds proposed.
+- JWT library: PyJWT with its crypto extra (EdDSA support) is the common choice; joserfc is an
+  alternative. Ravi's call as the author.
+- Whether `GET /languages` stays public (proposed yes).
