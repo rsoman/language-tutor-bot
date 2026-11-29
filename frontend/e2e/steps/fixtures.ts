@@ -8,6 +8,8 @@
  */
 import { test as base, createBdd } from 'playwright-bdd'
 
+import { conversationId } from '../../src/test/conversationIds'
+
 export type FakeLevel = { code: string; rank: number }
 
 export type FakeLanguage = {
@@ -130,7 +132,7 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         conversationCount += 1
         await route.fulfill({
           status: 201,
-          json: { id: `c-${conversationCount}`, opening: api.opening },
+          json: { id: conversationId(conversationCount), opening: api.opening },
         })
       })
       await page.route('**/api/conversations/*/turns', async (route) => {

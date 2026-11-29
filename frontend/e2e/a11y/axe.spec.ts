@@ -92,7 +92,10 @@ for (const screen of screens) {
     await page.route('**/api/conversations', (route) =>
       route.fulfill({
         status: 201,
-        json: { id: 'c-1', opening: { text: 'Opening', translation: 'Translation' } },
+        json: {
+          id: '00000000-0000-4000-8000-000000000001',
+          opening: { text: 'Opening', translation: 'Translation' },
+        },
       }),
     )
     await page.route('**/api/conversations/*/turns', (route) =>

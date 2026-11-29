@@ -73,6 +73,16 @@ describe('ConversationScreen', () => {
     expect(await screen.findByText("Couldn't start a conversation.")).toBeInTheDocument()
   })
 
+  test('a start answer whose conversation id is not a UUID is a failed start', async () => {
+    server.use(
+      http.post('*/api/conversations', () =>
+        HttpResponse.json({ id: 'c-1', opening: { text: 'Fake opening', translation: null } }),
+      ),
+    )
+    openConversation()
+    expect(await screen.findByText("Couldn't start a conversation.")).toBeInTheDocument()
+  })
+
   test('a turn answer with the wrong shape is a failed send', async () => {
     server.use(
       http.post('*/api/conversations/:id/turns', () =>

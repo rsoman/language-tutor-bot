@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 
 import { server } from '../../test/server'
 import { ConversationProvider, useConversation } from './ConversationContext'
+import { conversationId } from '../../test/conversationIds'
 
 type Controls = { current: ReturnType<typeof useConversation> | null }
 
@@ -28,7 +29,7 @@ function holdStartRequests() {
   return pending
 }
 
-const opening = { id: 'c-new', opening: { text: 'New opening', translation: null } }
+const opening = { id: conversationId(100), opening: { text: 'New opening', translation: null } }
 
 describe('ConversationProvider', () => {
   test('a late failure from an older start does not fail a newer start for the same level', async () => {
@@ -72,7 +73,7 @@ describe('ConversationProvider', () => {
     await act(async () =>
       pending[0]?.(
         HttpResponse.json(
-          { id: 'c-old', opening: { text: 'Old opening', translation: null } },
+          { id: conversationId(99), opening: { text: 'Old opening', translation: null } },
           { status: 201 },
         ),
       ),
@@ -88,7 +89,7 @@ describe('ConversationProvider', () => {
       http.post('*/api/conversations', () => {
         starts += 1
         const body = {
-          id: `c-${starts}`,
+          id: conversationId(starts),
           opening: { text: `Opening ${starts}`, translation: null },
         }
         return HttpResponse.json(body, { status: 201 })
@@ -113,7 +114,7 @@ describe('ConversationProvider', () => {
     act(() => controls.current?.ensureStarted('xx', 'L2'))
     await vi.waitFor(() => expect(starts).toBe(2))
     act(() => controls.current?.ensureStarted('xx', 'L1'))
-    await vi.waitFor(() => expect(controls.current?.state.conversationId).toBe('c-3'))
+    await vi.waitFor(() => expect(controls.current?.state.conversationId).toBe(conversationId(3)))
 
     // The first conversation's reply arrives late.
     const turn = { feedback: [], reply: { text: 'Stale reply', translation: null } }
