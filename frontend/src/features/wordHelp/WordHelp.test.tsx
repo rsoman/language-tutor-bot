@@ -5,10 +5,13 @@ import { delay, http, HttpResponse } from 'msw'
 import { server } from '../../test/server'
 import { WordHelp } from './WordHelp'
 
-function renderWordHelp(onInsert = vi.fn()) {
-  render(<WordHelp languageCode="xx" level="L1" onInsert={onInsert} />)
+function renderWordHelp(onInsert = vi.fn(), canInsert = () => true) {
+  render(<WordHelp languageCode="xx" level="L1" onInsert={onInsert} canInsert={canInsert} />)
   return onInsert
 }
+
+const foundWord = (headword: string) =>
+  HttpResponse.json({ headword, part_of_speech: 'noun', features: [], example: null })
 
 async function lookUp(word: string) {
   const user = userEvent.setup()
@@ -121,5 +124,36 @@ describe('WordHelp', () => {
 
     expect(screen.getByText('second-word')).toBeInTheDocument()
     expect(screen.queryByText('first-word')).not.toBeInTheDocument()
+  })
+
+  test('Try again repeats the failed word, even after the input changed', async () => {
+    const queries: string[] = []
+    server.use(
+      http.get('*/api/words/lookup', ({ request }) => {
+        const query = new URL(request.url).searchParams.get('query') ?? ''
+        queries.push(query)
+        if (queries.length === 1) return new HttpResponse(null, { status: 500 })
+        return foundWord(`the-${query}`)
+      }),
+    )
+    renderWordHelp()
+    const user = await lookUp('first')
+    const tryAgain = await screen.findByRole('button', { name: 'Try again' })
+    const input = screen.getByRole('textbox', { name: 'Word to look up' })
+    await user.clear(input)
+    await user.type(input, 'edited')
+    await user.click(tryAgain)
+    await screen.findByText('the-first')
+    expect(queries).toEqual(['first', 'first'])
+  })
+
+  test('a word that would not fit in the message cannot be inserted', async () => {
+    server.use(http.get('*/api/words/lookup', () => foundWord('the-word')))
+    const onInsert = renderWordHelp(vi.fn(), () => false)
+    await lookUp('word')
+    const insert = await screen.findByRole('button', { name: 'Insert into my message' })
+    expect(insert).toBeDisabled()
+    expect(screen.getByText('Your message is too long to add this word.')).toBeInTheDocument()
+    expect(onInsert).not.toHaveBeenCalled()
   })
 })

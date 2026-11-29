@@ -135,6 +135,10 @@ Then('the word lookup sent was {string}', async ({ fakeApi }, query: string) => 
   await expect.poll(() => fakeApi.receivedQueries).toEqual([query])
 })
 
+Then('the {string} button in word help is disabled', async ({ page }, label: string) => {
+  await expect(panel(page).getByRole('button', { name: label })).toBeDisabled()
+})
+
 Then('the word help panel sits just above the tab bar', async ({ page }) => {
   const box = await panel(page).boundingBox()
   const tabs = await page.getByRole('navigation', { name: 'Practice mode' }).boundingBox()

@@ -115,6 +115,13 @@ Feature: Word help
     And the learner looks up "coffee"
     Then the word help shows "Looking up…"
 
+  Scenario: A word that would not fit in the message is not inserted
+    When the learner types 495 characters
+    And the learner opens word help
+    And the learner looks up "coffee"
+    Then the "Insert into my message" button in word help is disabled
+    And the word help shows "Your message is too long to add this word."
+
   Scenario: Features keep the order the API sends them in
     Given the dictionary knows "tea" as "the-tea", a "noun" with "plural" "the-teas" and "gender" "neuter"
     When the learner opens word help
