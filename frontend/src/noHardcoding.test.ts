@@ -14,21 +14,21 @@ function filesUnder(dir: string): string[] {
 }
 
 const sourceFiles = [...filesUnder(join(root, 'src')), ...filesUnder(join(root, 'e2e'))]
-  .filter((f) => /\.(ts|tsx|css)$/.test(f))
-  .filter((f) => !f.endsWith('noHardcoding.test.ts'))
+  .filter((file) => /\.(ts|tsx|css)$/.test(file))
+  .filter((file) => !file.endsWith('noHardcoding.test.ts'))
 
 test('no hex colour outside tokens.css', () => {
   const offenders = sourceFiles
-    .filter((f) => !f.endsWith(join('styles', 'tokens.css')))
-    .filter((f) => /#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b/.test(readFileSync(f, 'utf8')))
-    .map((f) => relative(root, f))
+    .filter((file) => !file.endsWith(join('styles', 'tokens.css')))
+    .filter((file) => /#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b/.test(readFileSync(file, 'utf8')))
+    .map((file) => relative(root, file))
   expect(offenders).toEqual([])
 })
 
 test('no real language or level system hard-coded', () => {
   const banned = /\b(German|Deutsch|CEFR|JLPT|HSK)\b/
   const offenders = sourceFiles
-    .filter((f) => banned.test(readFileSync(f, 'utf8')))
-    .map((f) => relative(root, f))
+    .filter((file) => banned.test(readFileSync(file, 'utf8')))
+    .map((file) => relative(root, file))
   expect(offenders).toEqual([])
 })

@@ -67,6 +67,14 @@ export type FakeApi = {
   feedback: FakeFeedback[]
   /** How many of the next turn requests should fail with a 500. */
   turnFailuresLeft: number
+  /** How many of the next POST /api/conversations requests should fail with a 500. */
+  startFailuresLeft: number
+  /** When true, POST /api/conversations does not answer until the scenario ends. */
+  slowStart: boolean
+  /** When true, turn requests do not answer until the scenario ends. */
+  slowReply: boolean
+  /** The message of every turn request the fake tutor received, oldest first. */
+  receivedMessages: string[]
   /** Word lookups: query -> word. Anything else answers 404. */
   dictionary: Record<string, FakeWord>
   /** When true, /api/languages answers with JSON of the wrong shape. */
@@ -87,6 +95,10 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         reply: { text: 'Default reply', translation: null },
         feedback: [],
         turnFailuresLeft: 0,
+        startFailuresLeft: 0,
+        slowStart: false,
+        slowReply: false,
+        receivedMessages: [],
         dictionary: {},
         wrongShape: false,
         slow: false,
@@ -115,6 +127,16 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         await route.fulfill({ json: api.languages })
       })
       await page.route('**/api/conversations', async (route) => {
+        if (api.slowStart) {
+          await slowDone
+          await route.abort().catch(() => {})
+          return
+        }
+        if (api.startFailuresLeft > 0) {
+          api.startFailuresLeft -= 1
+          await route.fulfill({ status: 500, body: 'fake failure' })
+          return
+        }
         conversationCount += 1
         await route.fulfill({
           status: 201,
@@ -122,9 +144,18 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
         })
       })
       await page.route('**/api/conversations/*/turns', async (route) => {
+        const body = route.request().postDataJSON() as { message: string }
+        api.receivedMessages.push(body.message)
+        // Failures come first, so "fail once" and "slow" combine: the first turn fails at once,
+        // the next ones hang.
         if (api.turnFailuresLeft > 0) {
           api.turnFailuresLeft -= 1
           await route.fulfill({ status: 500, body: 'fake failure' })
+          return
+        }
+        if (api.slowReply) {
+          await slowDone
+          await route.abort().catch(() => {})
           return
         }
         await route.fulfill({ json: { feedback: api.feedback, reply: api.reply } })

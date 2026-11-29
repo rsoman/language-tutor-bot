@@ -12,7 +12,6 @@ import type { Conversation, Turn, Word } from './tutorTypes'
 export type { Conversation, Feedback, Segment, TutorMessage, Turn, Word } from './tutorTypes'
 
 export type Language = z.infer<typeof LanguagesLanguagesGetResponse>[number]
-export type Level = Language['levels'][number]
 
 /** An API error that keeps the HTTP status, so callers can tell "not found" from a failure. */
 export class ApiError extends Error {
