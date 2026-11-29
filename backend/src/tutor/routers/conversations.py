@@ -6,6 +6,7 @@ owner replaces the 501s with the conversation logic and writes the response mode
 """
 
 from typing import Annotated, NoReturn
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.exceptions import RequestValidationError
@@ -41,6 +42,6 @@ def start_conversation(
 
 
 @router.post("/{conversation_id}/turns", response_model=None)
-def take_turn(conversation_id: str, body: TurnIn) -> NoReturn:
+def take_turn(conversation_id: UUID, body: TurnIn) -> NoReturn:
     """Sends the learner's message; returns feedback on it and the tutor's reply."""
     raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail=NOT_WRITTEN_YET)

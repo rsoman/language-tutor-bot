@@ -29,7 +29,7 @@ export const FeedbackSchema = z.object({
 
 /** POST /conversations answers with this. */
 export const ConversationSchema = z.object({
-  id: z.string(),
+  id: z.uuid(),
   opening: TutorMessageSchema,
 })
 
