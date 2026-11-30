@@ -332,10 +332,14 @@ never contains the token or the failed check.
 - **`GET /languages` stays public** (owner, 2026-11-30).
 - **Sign-out is not seen by the backend.** The backend is stateless: it checks the token, not a
   session. After sign-out the frontend drops its token (spec 012), but a token copied before sign-out
-  keeps working until it expires, at most 15 minutes. Accepted for a study project; checking
-  revocation on every call would mean a call to Neon Auth or the database per request.
+  keeps working until it expires, at most 15 minutes. **Accepted risk for now, to be revisited**
+  (owner, 2026-11-30). Checking revocation means state checked on every request. Options, cheapest
+  first: a per-user "signed out at" time that rejects tokens issued before it (signs out every
+  device); a denylist of token ids (needs a `jti` or `sid` claim, not verified for Neon tokens);
+  asking Neon Auth on every call. Revisit once the database exists, as its own spec.
 
 ## Notes
 
-Sign-out and session timeout scenarios are in spec 012 (frontend). On the backend, an expired
+Sign-out, session timeout and wrong-password scenarios are in spec 012 (frontend). Neon Auth checks
+passwords; the backend never sees them. On the backend, an expired
 token is the timeout case, covered under Negative and Edge cases.
