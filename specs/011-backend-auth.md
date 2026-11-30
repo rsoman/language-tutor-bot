@@ -69,6 +69,11 @@ Key set handling:
 - The key set is fetched on first use and kept in memory.
 - A token whose `kid` is not in the cached set makes the adapter fetch the key set again, at most
   once per 60 seconds, so random `kid` values cannot make it hammer Neon. Still unknown: 401.
+  If that refetch fails while keys are cached, the answer is also 401: the token's key is not one
+  we know.
+- The cached set has a maximum age of 1 hour. The first request after that refreshes it, so a key
+  Neon retires or revokes stops being trusted within the hour. If the refresh fails, the cached keys
+  stay in use, so a Neon outage does not sign everyone out.
 - If the key set cannot be fetched and none is cached: 503.
 
 The adapter sits behind a `Protocol` (architecture.md: auth is something we may swap, ADR 0003's
@@ -292,6 +297,20 @@ Feature: Backend auth
     And the learner has a valid token
     When the learner calls GET /me
     Then the response status is 200
+
+  Scenario: An unknown key is refused when the key refetch fails
+    Given the backend has cached its keys
+    And the auth service cannot be reached
+    And the learner has a token signed with a key the backend has not cached
+    When the learner calls GET /me
+    Then the response status is 401
+
+  Scenario: Keys older than an hour are refreshed
+    Given the backend cached its keys more than an hour ago
+    And the auth service no longer publishes the key "key-1"
+    And the learner has a valid token
+    When the learner calls GET /me
+    Then the response status is 401
 
   Scenario: A new route is protected unless it is on the public list
     Given the app has a route that is not on the public list
