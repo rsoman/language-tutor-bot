@@ -61,7 +61,7 @@ A request is signed in only if all of these hold. Otherwise the answer is 401.
 3. Its `kid` is in the key set and the signature verifies with that key.
 4. `iss` and `aud` equal the configured origin.
 5. `exp` is in the future. If `nbf` is present, it is not in the future. Allowed clock skew:
-   30 seconds (open question for the owner).
+   30 seconds (owner, 2026-11-30).
 6. `sub` is present and not empty.
 
 Key set handling:
@@ -325,12 +325,17 @@ never contains the token or the failed check.
   protected endpoint has 401 and 403 tests", because no endpoint owns data yet. The first spec
   whose endpoint returns a user's own data adds its 403 tests.
 - **Backend code is hand-written by Ravi; Claude writes the tests** (owner, 2026-11-29).
+- **JWT library: PyJWT with the `crypto` extra** (owner, 2026-11-30), for its simple API. We only
+  verify signed tokens (JWS); Neon Auth does not encrypt them, so PyJWT's lack of JWE does not
+  matter. Checked on 2026-11-30 with PyJWT 2.15.1: it reads an Ed25519 JWK, verifies an EdDSA token,
+  and rejects a token when `HS256` is not in the allowed algorithms.
+- **`GET /languages` stays public** (owner, 2026-11-30).
+- **Sign-out is not seen by the backend.** The backend is stateless: it checks the token, not a
+  session. After sign-out the frontend drops its token (spec 012), but a token copied before sign-out
+  keeps working until it expires, at most 15 minutes. Accepted for a study project; checking
+  revocation on every call would mean a call to Neon Auth or the database per request.
 
 ## Notes
 
-Open questions for the owner, before the spec PR:
-
-- Allowed clock skew: 30 seconds proposed.
-- JWT library: PyJWT with its crypto extra (EdDSA support) is the common choice; joserfc is an
-  alternative. Ravi's call as the author.
-- Whether `GET /languages` stays public (proposed yes).
+Sign-out and session timeout scenarios are in spec 012 (frontend). On the backend, an expired
+token is the timeout case, covered under Negative and Edge cases.
