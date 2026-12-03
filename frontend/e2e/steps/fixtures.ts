@@ -6,9 +6,11 @@
  * depend on a real language. Steps can change the data mid-scenario, for example to
  * stop offering a language before a reload.
  */
+import { expect } from '@playwright/test'
 import { test as base, createBdd } from 'playwright-bdd'
 
 import { conversationId } from '../../src/test/conversationIds'
+import { installFakeAuth, signedInFakeAuth, type FakeAuth } from './fakeAuth'
 
 export type FakeLevel = { code: string; rank: number }
 
@@ -130,7 +132,7 @@ export type FakeApi = {
   slow: boolean
 }
 
-export const test = base.extend<{ fakeApi: FakeApi }>({
+export const test = base.extend<{ fakeApi: FakeApi; fakeAuth: FakeAuth }>({
   // auto: true installs the fake backend in every scenario, even one whose steps never
   // mention it, so no test can reach a real API by accident.
   fakeApi: [
@@ -286,6 +288,22 @@ export const test = base.extend<{ fakeApi: FakeApi }>({
       })
       await use(api)
       releaseSlow()
+    },
+    { auto: true },
+  ],
+  // Spec 012: every scenario starts signed in as learner@example.com, so scenarios written
+  // before sign-in existed run unchanged. Depends on fakeApi so its /api guard runs first.
+  fakeAuth: [
+    async ({ page, fakeApi }, use) => {
+      expect(fakeApi).toBeDefined()
+      const auth = signedInFakeAuth()
+      let endScenario: () => void = () => {}
+      const scenarioEnded = new Promise<void>((resolve) => {
+        endScenario = resolve
+      })
+      await installFakeAuth(page, auth, scenarioEnded)
+      await use(auth)
+      endScenario()
     },
     { auto: true },
   ],

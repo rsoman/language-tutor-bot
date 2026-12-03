@@ -1,4 +1,5 @@
-// Keeps keyboard focus inside an open popover (spec 002: Tab and Shift+Tab stay in the picker).
+// Keeps keyboard focus inside an open popover or dialog (spec 002: the language picker;
+// spec 012: the session popup).
 
 /**
  * Wraps Tab from the last control to the first, and Shift+Tab from the first to the last.
@@ -23,7 +24,7 @@ export function keepFocusInside(dialog: HTMLElement, event: KeyboardEvent) {
 function tabStops(dialog: HTMLElement): HTMLElement[] {
   const stops: HTMLElement[] = []
   const seenGroups = new Set<string>()
-  for (const element of dialog.querySelectorAll<HTMLElement>('input, button')) {
+  for (const element of dialog.querySelectorAll<HTMLElement>('input, button, a[href]')) {
     if (element instanceof HTMLInputElement && element.type === 'radio') {
       if (seenGroups.has(element.name)) continue
       const group = dialog.querySelectorAll<HTMLInputElement>(`input[name="${element.name}"]`)

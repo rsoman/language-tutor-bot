@@ -2,12 +2,19 @@
 // language chosen. CI uploads the screenshots/ folder as a run artifact; it is never committed.
 import { expect, test } from '@playwright/test'
 
+import { installLearner } from '../steps/fakeAuth'
+
 const screens = [
   { name: 'mobile', width: 390, height: 844 },
   { name: 'tablet', width: 834, height: 1112 },
   { name: 'desktop', width: 1280, height: 800 },
 ]
 const modes = ['conversation', 'grammar', 'vocabulary']
+
+// Spec 012: every screen needs a signed-in learner.
+test.beforeEach(async ({ page }) => {
+  await installLearner(page)
+})
 
 const fakeLanguages = [
   {

@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 import { SCENE_ONE, SCENE_TWO, SCENE_THREE } from '../../src/test/fakeScenarios'
+import { installLearner } from '../steps/fakeAuth'
 
 const screens = [
   { name: 'mobile', width: 390, height: 844 },
@@ -11,6 +12,11 @@ const screens = [
   { name: 'desktop', width: 1280, height: 800 },
 ]
 const modes = ['/conversation', '/grammar', '/vocabulary']
+
+// Spec 012: every screen needs a signed-in learner.
+test.beforeEach(async ({ page }) => {
+  await installLearner(page)
+})
 
 // 'qaa' is a private-use language code (ISO 639-2 qaa to qtz): valid for the HTML lang
 // attribute, so axe's valid-lang rule passes, yet it names no real language.

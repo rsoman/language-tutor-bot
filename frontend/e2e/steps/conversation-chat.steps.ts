@@ -177,6 +177,10 @@ When('the learner types {int} characters', async ({ page }, count: number) => {
 
 // Enter goes to whatever has focus: the message box, or the word help input (spec 004).
 When('the learner presses Enter', async ({ page }) => {
+  // In the message box, Enter does nothing until the conversation has started (Send is
+  // disabled until then). A learner waits for that; so does the test, or it races the start.
+  const inMessageBox = await messageBox(page).evaluate((box) => box === document.activeElement)
+  if (inMessageBox) await expect(sendButton(page)).toBeEnabled()
   await page.keyboard.press('Enter')
 })
 
