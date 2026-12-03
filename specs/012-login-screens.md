@@ -1,10 +1,10 @@
 # 012: Login screens (sign-in, sign-up, password reset, sign-out)
 
-- **Status:** approved (owner, 2026-12-03)
+- **Status:** draft
 - **Owner:** Claude-generated (frontend and all tests). The backend side is spec 011 (Ravi).
 - **Phase:** 1
-- **Builds on:** spec 011 (backend auth, spec-only PR pending), ADR 0003 (Neon Auth), spec 002
-  (main screen shell).
+- **Builds on:** spec 011 (backend auth, spec-only PR #46, merges first), ADR 0003 (Neon Auth),
+  spec 002 (main screen shell).
 
 ## Goal
 
@@ -136,7 +136,11 @@ a fake sign-in service at `/__fake-auth/*`, which Playwright answers with `page.
 (`e2e/steps/fakeAuth.ts`) and Vitest with MSW (`src/test/fakeAuth.ts`). The fake also answers
 every `/api/*` call with 401 unless it carries the current token, as the backend will (spec 011).
 The fake account is `learner@example.com` with password `correct-horse-1`. Every older scenario
-starts signed in as that learner.
+starts signed in as that learner. Specs 002 to 006 keep their wording: the signed-in learner is set
+up by the test fixtures, not by a new Given step.
+
+Google is checked against the fake only (it answers the sign-in at once, with no trip to Google),
+both on the login screen and in the session popup.
 
 ```gherkin
 Feature: Login screens
@@ -290,10 +294,30 @@ Feature: Login screens
     And the learner presses Escape
     Then the session popup is shown
 
-  Scenario: A signed-in learner skips the login screen
+  Scenario Outline: A signed-in learner skips the login screens
     Given the learner is signed in as "learner@example.com"
-    When the learner opens the login screen
+    When the learner opens the <screen> screen
     Then the "Conversation" mode tab is the current page
+
+    Examples:
+      | screen  |
+      | login   |
+      | sign-up |
+
+  Scenario: A signed-in learner can still ask for a reset link
+    Given the learner is signed in as "learner@example.com"
+    When the learner opens the forgot-password screen
+    And the learner sends a reset link to "learner@example.com"
+    Then the page says "If an account exists for l•••@example.com, we've sent a link to reset your password. It expires in 1 hour."
+
+  Scenario: Continuing with Google in the session popup keeps the learner where they were
+    Given the learner is signed in as "learner@example.com"
+    When the learner opens Conversation
+    And the session ends
+    And the learner sends "Hello"
+    And the learner continues with Google as "learner@example.com" in the popup
+    Then the session popup is not shown
+    And the "Conversation" mode tab is the current page
 
   # Edge cases
 
