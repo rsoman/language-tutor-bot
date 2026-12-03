@@ -19,6 +19,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // Spec 012: component tests use the fake sign-in service, answered by MSW.
+    env: { VITE_AUTH_MODE: 'fake' },
     include: ['src/**/*.test.{ts,tsx}'],
     // `pnpm test:coverage` (testing.md, coverage gate). The gate is on changed lines, so the
     // report is lcov for line-by-line checks; there is no total threshold on purpose.

@@ -7,6 +7,7 @@ import { setupServer } from 'msw/node'
 import { EXAMPLISH, SAMPLESE } from './fakeLanguages'
 import { SCENE_ONE } from './fakeScenarios'
 import { conversationId } from './conversationIds'
+import { fakeAuthHandlers } from './fakeAuth'
 
 const fakeGrammarTopics = [
   {
@@ -28,6 +29,7 @@ const fakeGrammarTopics = [
 ]
 
 export const server = setupServer(
+  ...fakeAuthHandlers,
   http.get('*/api/languages', () => HttpResponse.json([EXAMPLISH, SAMPLESE])),
   http.post('*/api/conversations', () =>
     HttpResponse.json(

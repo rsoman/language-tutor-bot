@@ -1,6 +1,7 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
+import { AuthProvider } from '../features/auth/AuthContext'
 import { ConversationProvider } from '../features/conversation/ConversationContext'
 import { LanguageChoiceProvider } from '../features/language/LanguageChoiceContext'
 
@@ -13,9 +14,11 @@ type AppProvidersProps = {
 export function AppProviders({ queryClient, children }: AppProvidersProps) {
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageChoiceProvider>
-        <ConversationProvider>{children}</ConversationProvider>
-      </LanguageChoiceProvider>
+      <AuthProvider>
+        <LanguageChoiceProvider>
+          <ConversationProvider>{children}</ConversationProvider>
+        </LanguageChoiceProvider>
+      </AuthProvider>
     </QueryClientProvider>
   )
 }

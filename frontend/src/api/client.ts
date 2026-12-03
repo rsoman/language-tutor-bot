@@ -42,8 +42,41 @@ function apiUrl(path: string): string {
   return new URL(`/api${path}`, window.location.origin).toString()
 }
 
+/**
+ * How the API client reaches the sign-in module (spec 012), set by AuthProvider.
+ * - getToken: a fresh JWT, sent as `Authorization: Bearer` (spec 011), or null.
+ * - onUnauthorized: called when the API answers 401. Resolves true when the same learner has
+ *   signed in again (the request is then sent once more), false otherwise.
+ */
+export type ApiAuth = {
+  getToken: () => Promise<string | null>
+  onUnauthorized: () => Promise<boolean>
+}
+
+let apiAuth: ApiAuth | null = null
+
+export function setApiAuth(auth: ApiAuth | null) {
+  apiAuth = auth
+}
+
+async function fetchWithToken(path: string, init: RequestInit): Promise<Response> {
+  const token = apiAuth ? await apiAuth.getToken() : null
+  const headers = new Headers(init.headers)
+  if (token !== null) headers.set('Authorization', `Bearer ${token}`)
+  return fetch(apiUrl(path), { ...init, headers })
+}
+
+/** Sends a request; after a 401 it waits for the learner to sign in again, then retries once. */
+async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const response = await fetchWithToken(path, init)
+  if (response.status !== 401 || !apiAuth) return response
+  const sameLearner = await apiAuth.onUnauthorized()
+  if (!sameLearner) return response
+  return fetchWithToken(path, init)
+}
+
 async function getJson(path: string): Promise<unknown> {
-  const response = await fetch(apiUrl(path))
+  const response = await apiFetch(path)
   if (!response.ok) {
     throw new ApiError(`GET ${path} failed with status ${response.status}`, response.status)
   }
@@ -51,7 +84,7 @@ async function getJson(path: string): Promise<unknown> {
 }
 
 async function postJson(path: string, body: unknown): Promise<unknown> {
-  const response = await fetch(apiUrl(path), {
+  const response = await apiFetch(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

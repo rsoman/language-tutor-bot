@@ -153,6 +153,8 @@ Then(
   'the {string} cards sit in one row that scrolls sideways',
   async ({ page }, heading: string) => {
     const list = section(page, heading).getByRole('list')
+    // Wait for the cards: they arrive after the sign-in token is fetched (spec 012).
+    await expect(list.getByRole('listitem').first()).toBeVisible()
     const tops = await list
       .getByRole('listitem')
       .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top))
