@@ -5,7 +5,15 @@ import { fakeAuthService } from './fakeAuthService'
 import { createNeonAuthService } from './neonAuthService'
 
 export function createAuthService(): AuthService {
-  if (import.meta.env.VITE_AUTH_MODE === 'fake') return fakeAuthService
+  if (import.meta.env.VITE_AUTH_MODE === 'fake') {
+    // A stray env var on a deploy must not ship a sign-in that accepts anyone.
+    if (import.meta.env.PROD) {
+      throw new Error(
+        'VITE_AUTH_MODE=fake is for tests only and cannot be used in a production build.',
+      )
+    }
+    return fakeAuthService
+  }
   const authUrl = import.meta.env.VITE_NEON_AUTH_URL
   if (typeof authUrl !== 'string' || authUrl === '') {
     throw new Error('VITE_NEON_AUTH_URL is not set. See frontend/.env.example.')

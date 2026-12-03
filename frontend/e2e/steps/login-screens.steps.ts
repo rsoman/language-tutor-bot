@@ -119,6 +119,25 @@ When('the learner asks for a password reset link for {string}', async ({ page },
   await page.getByRole('button', { name: 'Send reset link' }).click()
 })
 
+When('the learner opens the forgot-password screen', async ({ page }) => {
+  await page.goto('/forgot-password')
+})
+
+When('the learner sends a reset link to {string}', async ({ page }, email: string) => {
+  await page.getByRole('textbox', { name: 'Email' }).fill(email)
+  await page.getByRole('button', { name: 'Send reset link' }).click()
+})
+
+When(
+  'the learner continues with Google as {string} in the popup',
+  async ({ page, fakeAuth }, email: string) => {
+    fakeAuth.googleEmail = email
+    const popup = sessionPopup(page)
+    await expect(popup).toBeVisible()
+    await popup.getByRole('button', { name: 'Continue with Google' }).click()
+  },
+)
+
 When('the learner opens a valid password reset link', async ({ page }) => {
   await page.goto(`/reset-password?token=${VALID_RESET_TOKEN}`)
 })

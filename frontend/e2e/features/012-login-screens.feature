@@ -149,10 +149,30 @@ Feature: Login screens
     And the learner presses Escape
     Then the session popup is shown
 
-  Scenario: A signed-in learner skips the login screen
+  Scenario Outline: A signed-in learner skips the login screens
     Given the learner is signed in as "learner@example.com"
-    When the learner opens the login screen
+    When the learner opens the <screen> screen
     Then the "Conversation" mode tab is the current page
+
+    Examples:
+      | screen  |
+      | login   |
+      | sign-up |
+
+  Scenario: A signed-in learner can still ask for a reset link
+    Given the learner is signed in as "learner@example.com"
+    When the learner opens the forgot-password screen
+    And the learner sends a reset link to "learner@example.com"
+    Then the page says "If an account exists for l•••@example.com, we've sent a link to reset your password. It expires in 1 hour."
+
+  Scenario: Continuing with Google in the session popup keeps the learner where they were
+    Given the learner is signed in as "learner@example.com"
+    When the learner opens Conversation
+    And the session ends
+    And the learner sends "Hello"
+    And the learner continues with Google as "learner@example.com" in the popup
+    Then the session popup is not shown
+    And the "Conversation" mode tab is the current page
 
   # Edge cases
 
