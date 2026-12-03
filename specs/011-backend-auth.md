@@ -59,7 +59,8 @@ A request is signed in only if all of these hold. Otherwise the answer is 401.
 2. The token's header names algorithm `EdDSA`. Any other algorithm, `none` included, is rejected
    before any signature check.
 3. Its `kid` is in the key set and the signature verifies with that key.
-4. `iss` and `aud` equal the configured origin.
+4. `iss` equals the configured origin. `aud` equals it, or is a list that contains it
+   (RFC 7519, section 4.1.3).
 5. `exp` is in the future. If `nbf` is present, it is not in the future. Allowed clock skew:
    30 seconds (owner, 2026-11-30).
 6. `sub` is present and not empty.
@@ -159,6 +160,11 @@ Feature: Backend auth
     Then the response status is 200
     And the response has id "user-1" and no email
 
+  Scenario: A token meant for several audiences, ours among them, is accepted
+    Given the learner has a valid token whose audience is a list that includes the service
+    When the learner calls GET /me
+    Then the response status is 200
+
   Scenario Outline: Signed-in calls reach the stubs, which still answer 501
     Given the learner has a valid token
     When the learner calls <route> with valid input
@@ -219,6 +225,7 @@ Feature: Backend auth
       | expired a minute ago                         |
       | was issued by another auth service           |
       | is meant for another audience                |
+      | is meant for a list of other audiences       |
       | is signed with a key the service never published |
       | has a changed payload after signing          |
       | uses algorithm "none"                        |
@@ -342,7 +349,9 @@ never contains the token or the failed check.
 - ADR 0005 is marked done by the code PR: no stubs stay public.
 - **401 tests now, 403 tests later** (owner, 2026-11-29). An exception to `security.md`'s "every
   protected endpoint has 401 and 403 tests", because no endpoint owns data yet. The first spec
-  whose endpoint returns a user's own data adds its 403 tests.
+  whose endpoint returns a user's own data adds its 403 tests. This matches ADR 0005: its 401 and
+  403 tests apply when a stub gets real logic. These routes leave the allowlist still answering
+  501, so they get 401 tests now, and the spec that gives each one logic adds its 403 tests.
 - **Backend code is hand-written by Ravi; Claude writes the tests** (owner, 2026-11-29).
 - **JWT library: PyJWT with the `crypto` extra** (owner, 2026-11-30), for its simple API. We only
   verify signed tokens (JWS); Neon Auth does not encrypt them, so PyJWT's lack of JWE does not
