@@ -32,6 +32,10 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "S"]
 
+[tool.ruff.lint.isort]
+# So imports from modules that do not exist yet (tests written first) still sort as our own.
+known-first-party = ["tutor"]
+
 [tool.ruff.lint.per-file-ignores]
 # Tests use plain assert (S101), which is how pytest works.
 "tests/**" = ["S101"]
@@ -48,3 +52,4 @@ venv = ".venv"
 testpaths = ["tests"]
 addopts = "-q"
 bdd_features_base_dir = "tests/features"
+markers = ["smoke: the few scenarios that show a feature works at all"]
