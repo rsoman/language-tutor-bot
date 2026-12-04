@@ -27,6 +27,7 @@ until then.
 
 ## Contract
 
+Named "Contract", not "API contract" as in the template, because this layer has no HTTP API.
 Behaviour only. The owner picks the names and shapes of the code.
 
 ### Settings (`tutor.config.Settings`, env prefix `TUTOR_`)
@@ -173,11 +174,16 @@ Feature: LLM provider layer
     When the app is created
     Then GET /health answers 200
 
-  Scenario: A rejected API key is a not-configured error and is not retried
-    Given the Claude API answers 401
+  Scenario Outline: A rejected API key is a not-configured error and is not retried
+    Given the Claude API answers <status>
     When the provider completes a conversation
     Then it fails with a not-configured error
     And the Claude API was called 1 time
+
+    Examples:
+      | status |
+      | 401    |
+      | 403    |
 
   Scenario: A rate limit on every attempt becomes a rate-limited error
     Given the Claude API answers 429 every time
@@ -196,11 +202,17 @@ Feature: LLM provider layer
     When the provider completes a conversation
     Then it fails with a timeout error
 
-  Scenario: A rejected request becomes a bad-request error and is not retried
-    Given the Claude API answers 400
+  Scenario Outline: A rejected request becomes a bad-request error and is not retried
+    Given the Claude API answers <status>
     When the provider completes a conversation
     Then it fails with a bad-request error
     And the Claude API was called 1 time
+
+    Examples:
+      | status |
+      | 400    |
+      | 404    |
+      | 422    |
 
   Scenario: A refusal becomes a refused error
     Given the Claude API answers with stop reason "refusal"
