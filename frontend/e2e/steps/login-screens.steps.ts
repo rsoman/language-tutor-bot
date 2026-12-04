@@ -115,6 +115,9 @@ When('the learner continues with Google as {string}', async ({ page, fakeAuth },
 When('the learner asks for a password reset link for {string}', async ({ page }, email: string) => {
   await page.goto('/login')
   await page.getByRole('link', { name: 'Forgot password?' }).click()
+  // The login page has an Email field too: wait for the new page, or the email goes into the
+  // old field just before the route changes and the reset form is sent empty.
+  await expect(page.getByRole('heading', { name: 'Forgot password?', level: 1 })).toBeVisible()
   await page.getByRole('textbox', { name: 'Email' }).fill(email)
   await page.getByRole('button', { name: 'Send reset link' }).click()
 })
