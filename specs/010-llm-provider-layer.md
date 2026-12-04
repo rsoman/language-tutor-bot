@@ -1,6 +1,6 @@
 # 010: LLM provider layer
 
-- **Status:** draft (scenarios under review with the owner)
+- **Status:** draft (scenarios under review with the owner; positive approved 2026-12-04)
 - **Owner:** hand-written (Ravi): the Protocol, the Claude adapter, its errors and the CLI. Claude
   writes the failing tests from this spec, the settings fields and `.env.example` (Ravi,
   2026-11-29).
@@ -38,8 +38,11 @@ Behaviour only. The owner picks the names and shapes of the code.
 | `TUTOR_LLM_TIMEOUT_SECONDS` | Time limit for one attempt | 30 | 30 |
 | `TUTOR_LLM_MAX_RETRIES` | Retries after the first attempt | 2 | 2 |
 | `TUTOR_LLM_MAX_OUTPUT_TOKENS` | Token cap for one reply | 1024 | 1024 |
+| `TUTOR_LLM_EFFORT` | How much the model reasons before answering (`low`, `medium`, `high`) | `low` | `low` |
 
 - Switching model is a config change only (Ravi, 2026-11-29). No model id appears in code.
+- Effort is set because the model's hidden reasoning (thinking) counts toward the output cap and
+  is billed as output; `low` keeps chat replies from being cut short (Ravi, 2026-12-04).
 - The app and CI start without the model and key. Only building the Claude adapter needs them.
 
 ### The provider interface (a `Protocol` in `src/tutor/adapters/`)
@@ -102,10 +105,10 @@ Feature: LLM provider layer
     And the stop reason is "end_turn"
     And the usage is 12 input tokens and 6 output tokens
 
-  Scenario: The request uses the configured model, token cap and timeout
-    Given the settings name model "model-a", a token cap of 300 and a timeout of 15 seconds
+  Scenario: The request uses the configured model, token cap, effort and timeout
+    Given the settings name model "model-a", a token cap of 300, effort "low" and a timeout of 15 seconds
     When the provider completes a conversation
-    Then the Claude API receives model "model-a" and max tokens 300
+    Then the Claude API receives model "model-a", max tokens 300 and effort "low"
     And the request has a timeout of 15 seconds
 
   Scenario: Changing the model setting changes the model sent
