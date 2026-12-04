@@ -32,8 +32,12 @@ export default defineConfig({
   webServer: {
     // --host 127.0.0.1: Vite may otherwise listen only on IPv6 (::1) on CI runners,
     // and the readiness check below would never connect.
+    // VITE_AUTH_MODE=fake: the app talks to the fake sign-in service in e2e/steps/fakeAuth.ts
+    // instead of Neon Auth (spec 012).
     command: `pnpm exec vite --host 127.0.0.1 --port ${port} --strictPort`,
+    env: { VITE_AUTH_MODE: 'fake' },
     url: `http://127.0.0.1:${port}`,
-    reuseExistingServer: !process.env.CI,
+    // Never reuse a dev server: it may run without VITE_AUTH_MODE=fake.
+    reuseExistingServer: false,
   },
 })

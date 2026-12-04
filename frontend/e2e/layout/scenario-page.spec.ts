@@ -3,6 +3,12 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { SCENE_ONE, SCENE_THREE, SCENE_TWO } from '../../src/test/fakeScenarios'
+import { installLearner } from '../steps/fakeAuth'
+
+// Spec 012: every screen needs a signed-in learner.
+test.beforeEach(async ({ page }) => {
+  await installLearner(page)
+})
 
 const LANGUAGES = [
   {

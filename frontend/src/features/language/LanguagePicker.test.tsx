@@ -21,6 +21,8 @@ describe('LanguagePicker', () => {
       }),
     )
     renderApp()
+    // The header shows once the sign-in check is done (spec 012).
+    await screen.findByRole('banner')
     expect(languageButton()).toBeDisabled()
     expect(languageButton()).toHaveTextContent('Loading languages')
   })

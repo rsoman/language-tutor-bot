@@ -1,5 +1,6 @@
 import { Logo } from '../components/Logo'
 import { appName } from '../config'
+import { AccountMenu } from '../features/auth/AccountMenu'
 import { LanguagePicker } from '../features/language/LanguagePicker'
 import styles from './Header.module.css'
 
@@ -10,7 +11,10 @@ export function Header() {
         <Logo size={32} />
         <span className={styles.name}>{appName}</span>
       </span>
-      <LanguagePicker />
+      <span className={styles.actions}>
+        <LanguagePicker />
+        <AccountMenu />
+      </span>
     </header>
   )
 }

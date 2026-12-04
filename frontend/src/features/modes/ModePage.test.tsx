@@ -12,7 +12,8 @@ describe('ModePage', () => {
 
   test('the prompt button opens the language picker', async () => {
     renderApp()
-    const main = screen.getByRole('main')
+    // findBy: the app shows once the sign-in check is done (spec 012).
+    const main = await screen.findByRole('main')
     const button = await within(main).findByRole('button', { name: 'Choose a language' })
     button.click()
     expect(await screen.findByRole('dialog')).toBeInTheDocument()

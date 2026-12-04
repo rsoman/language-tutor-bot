@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import { keepFocusInside } from './focusTrap'
+import { keepFocusInside } from '../../components/focusTrap'
 import { useLanguageChoice } from './LanguageChoiceContext'
 import styles from './LanguagePicker.module.css'
 

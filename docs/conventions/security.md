@@ -25,6 +25,8 @@ Applies to all code and infrastructure. **B** = blocking, **N** = non-blocking.
 - The backend checks the JWT signature, expiry, issuer and audience against the provider's JWKS.
 - Ownership checks live in the service layer.
 - Every protected endpoint has a test for 401 (no or bad token) and 403 (another user's data).
+  Until an endpoint returns a user's own data there is nothing to own, so it has 401 tests only;
+  the spec that gives it user data adds the 403 tests (owner, 2026-11-30, spec 011).
 - Frontend: tokens stay in memory or HttpOnly cookies, never `localStorage`.
 
 ## Input and LLM output (B)
