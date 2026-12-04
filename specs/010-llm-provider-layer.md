@@ -1,6 +1,6 @@
 # 010: LLM provider layer
 
-- **Status:** draft (scenarios under review with the owner; positive and negative approved 2026-12-04)
+- **Status:** scenarios approved by the owner in a Q&A, 2026-12-04; awaiting PR approval
 - **Owner:** hand-written (Ravi): the Protocol, the Claude adapter, its errors and the CLI. Claude
   writes the failing tests from this spec, the settings fields and `.env.example` (Ravi,
   2026-11-29).
@@ -297,6 +297,12 @@ It uses a token cap of 50, so a run costs a fraction of a cent.
   the tests, scenarios approved in a Q&A first.
 
 ## Notes
+
+- The tutor speaks first on screen (spec 003), but the turns sent to the API start with a user
+  turn. The tutor's opening comes from a hidden kick-off user turn (from a prompt file, never shown
+  to the learner) that the owner's orchestration adds; Claude's reply to it is the opening line.
+  If the docs or the live test show the API accepts an assistant turn first, drop that edge case
+  (owner, 2026-12-04).
 
 - Before the first live call, set a monthly spend limit in the Anthropic Console.
 - The SDK's default timeout is 10 minutes and its default retries are 2; we set both explicitly.
