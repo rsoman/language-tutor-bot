@@ -63,6 +63,10 @@ feature, so sanity stays under about 5 minutes.
 - UI tests find elements by role and label. Test ids only when no role fits (**N**). Tests run in
   a fixed locale, so i18n does not break them.
 - Never skip, disable or quarantine a test to get green.
+- Exception: a test tagged `@live` (pytest marker `live`) may call a paid provider for real, to
+  check wiring, not quality. It runs only when `TUTOR_RUN_LIVE_TESTS=1` is set on a developer's
+  machine, is skipped otherwise, and CI never sets it. It checks shape only, never wording, and
+  keeps its token cap tiny. First used by spec 010.
 
 Reference examples: `backend/tests/features/health.feature` with
 `backend/tests/bdd/test_health_feature.py`, and `frontend/e2e/features/002-main-screen-shell.feature`
