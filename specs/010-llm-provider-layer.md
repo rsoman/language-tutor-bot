@@ -1,6 +1,6 @@
 # 010: LLM provider layer
 
-- **Status:** draft (scenarios under review with the owner; positive approved 2026-12-04)
+- **Status:** draft (scenarios under review with the owner; positive and negative approved 2026-12-04)
 - **Owner:** hand-written (Ravi): the Protocol, the Claude adapter, its errors and the CLI. Claude
   writes the failing tests from this spec, the settings fields and `.env.example` (Ravi,
   2026-11-29).
