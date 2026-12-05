@@ -79,6 +79,7 @@ Two reviews by the lead engineer: one of the scenarios and tests against the ACs
 | `/qa <pr>` | qa | spec ACs, running tests and app | QA report comment | `testing.md`, `security.md`, `docs/design/` |
 | `/triage <pr>` | engineer | open findings | accept or reject reply per finding, fixes for accepted ones | as `/tests` |
 | `/fix <pr>` | engineer | accepted and upheld findings | fixes | as `/tests` |
+| `/bug <issue>` | lead-engineer, then engineer | the bug issue, specs, code | triage comment, reproduction test, fix | as `/tests` and `/review-tests` |
 | `/run <issue or pr>` | none (runs the steps) | PR state labels | whatever the next steps write | none |
 
 ### The spec (product owner)
@@ -163,6 +164,25 @@ thread) with the artifacts tools and a signed-in browser, never in the CI workfl
    would mean committing screenshots (`delivery.md` forbids it), and fonts render differently on
    Windows and Linux.
 
+### Bugs (`/bug <issue>`)
+
+A bug runs the same roles in a different order; there is no separate bug agent.
+
+1. **Triage (lead engineer).** Names the spec and AC the reported behaviour breaks, in a comment on
+   the issue. If no AC covers it, it is a missing requirement, not a bug: the issue gets
+   `ai:needs-spec` and goes to `/spec` as a spec change, with the usual AC gate.
+2. **Reproduce (engineer).** On a branch `ai/bug-<issue>-<slug>`, writes a test that fails the way
+   the issue describes, commits it as `Red: bug #<issue>`, and opens a draft PR labelled `owner:ai`
+   and `bug`, with the failing output as red evidence.
+3. **Check the reproduction (lead engineer).** Confirms the test shows the reported problem, not a
+   neighbouring one, and is tagged with the AC it covers. Findings go through triage. This sets the
+   freeze point.
+4. **Fix (engineer)**, then `/review`, `/qa`, `/triage` and the owner's merge, as for a feature.
+
+No AC gate is needed when the bug breaks an AC the owner already approved. If the bug came from a
+merged PR, the owner labels the issue `escaped-defect` with `Defect from #<n>` (metrics); the
+reproduction test keeps it from coming back.
+
 ### Human gates
 
 | Gate | Owner action |
@@ -177,7 +197,8 @@ thread) with the artifacts tools and a signed-in browser, never in the CI workfl
 ### State labels
 
 `ai:spec-review`, `ai:building`, `ai:in-review`, `ai:fixing`, `ai:disputed`, `ai:stuck`,
-`ai:ready-to-merge`, plus `ai:needs-ravi` on an issue an agent refused.
+`ai:ready-to-merge`, plus `ai:needs-ravi` on an issue an agent refused, `ai:needs-spec` on a bug issue
+that no AC covers, and `bug` on bug issues and their PRs.
 
 ### Ownership and quality labels
 
@@ -300,7 +321,20 @@ The engineer turns these into Gherkin at build time.
 - **AC9b** `/uphold` or `/dismiss` with an id that is not an open finding on the PR changes nothing
   and replies with the open ids.
 - **AC9c** `/run` on a closed or merged PR, or on an issue labelled `ai:needs-ravi`, runs nothing and
-  says why. `/run` on an issue with no PR runs `/spec`.
+  says why. `/run` on an issue with no PR runs `/spec`, or `/bug` if the issue is labelled `bug`.
+
+### Bugs (v1)
+
+- **AC9d** `/bug` posts a triage comment naming the spec file and AC the bug breaks.
+- **AC9e** `/bug` on behaviour no AC covers opens no PR, labels the issue `ai:needs-spec`, and says
+  which spec it would change.
+- **AC9f** `/bug` opens a draft PR labelled `owner:ai` and `bug` whose first commit is a `Red: bug
+  #<issue>` test that fails, with the failing output in the PR, before any fix commit.
+- **AC9g** The reproduction test is tagged with the AC it covers.
+- **AC9h** The lead engineer's reproduction check reports a test that fails for a different reason
+  than the issue describes as a blocking `T` finding, and no fix starts while it is open.
+- **AC9i** After the fix, the reproduction test passes and the PR goes through review, QA and triage
+  like a feature PR.
 
 ### Guardrails
 
@@ -412,6 +446,7 @@ Edge:
 ## Decisions
 
 - Five role agents with handoffs through files (owner, 2026-12-05).
+- Bugs get their own command (`/bug`), not their own agent; reproduce first (owner, 2026-12-05).
 - The product owner writes journeys and ACs; the engineer writes Gherkin (owner, 2026-12-05).
 - Findings loop with engineer accept or reject, owner rules on disputes, max 2 rounds (owner, 2026-12-05).
 - Sonnet for every agent on Pro; revisit Opus for the reviewer after usage data (owner, 2026-12-05).
