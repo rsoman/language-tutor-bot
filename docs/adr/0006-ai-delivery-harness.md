@@ -40,9 +40,11 @@ Spec 014 is the first implementation of this record.
 Option 2, chosen by the owner on 2026-12-05, built only from Claude Code features (agent files,
 skills as slash commands, `PreToolUse` hooks), GitHub Actions and small Python scripts in `harness/`.
 
-- Four roles: product-owner, engineer, lead-engineer, qa. They do not talk to each other; they hand
-  off through the spec, commits, PR comments and labels.
-- Human gates: the owner approves the acceptance criteria, rules on disputed findings, and merges.
+- Five roles: product-owner, designer (screen changes only), engineer, lead-engineer, qa. They do
+  not talk to each other; they hand off through the spec, the design canvas, commits, PR comments
+  and labels.
+- Designs stay in the claude.ai design canvas, so the design steps run in Claude sessions, not in CI.
+- Human gates: the owner approves the acceptance criteria and, for screen changes, the design, rules on disputed findings, and merges.
   No command passes a gate.
 - The engineer may reject a finding with a reason; the owner has the last word.
 - Hard limits (which role may write where, owner-only paths, tests frozen after the red commit) are

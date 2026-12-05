@@ -1,6 +1,6 @@
 # 014: Harness v1 (role agents, step commands, guardrails, delivery metrics)
 
-- **Status:** draft (draft 3: review of tests before code, ADR 0006, after the owner's review on 2026-12-05)
+- **Status:** draft (draft 4: designer agent and design checks, after the owner's review on 2026-12-05)
 - **Owner:** Claude-generated (CI plumbing, agent and command files, hooks, a metrics script)
 - **Phase:** 0 (milestone M0). v1 by 13 Dec 2026, v1.1 by 20 Dec 2026 (proposed, see Delivery)
 - **Builds on:** ADR 0006 (proposed in the same PR), `review.yml` and the `review` skill,
@@ -64,6 +64,7 @@ Two reviews by the lead engineer: one of the scenarios and tests against the ACs
 
 | Step | Agent | Reads | Writes | Rules it loads |
 |---|---|---|---|---|
+| `/design <pr>` (screen changes only) | designer | approved ACs, `docs/design/`, the design canvas | new or changed artboards in the claude.ai design canvas, a design link and version in the spec | `docs/design/` (visual language rules, from the canvas) |
 | `/spec <issue>` | product-owner | the issue, `specs/`, `docs/design/`, `docs/adr/` | `specs/NNN-name.md`, draft PR | spec template, `adr-and-design.md` |
 | `/tests <pr>` | engineer | approved spec | `.feature` files, tests (red) | `code-style.md`, `testing.md`, `security.md`, plus `python.md` and `architecture.md` or `react.md` by folder |
 | `/review-tests <pr>` | lead-engineer | spec ACs, scenarios, tests, red output | findings `T1`, `T2`... | `testing.md`, `review.md` |
@@ -125,11 +126,41 @@ The engineer replies to every open finding with `accept` (and fixes it) or `reje
 - Test files from the `Red:` commit may change only if the owner comments `/allow-test-change`
   (enforced by CI, below).
 
+### Design (designer, only for specs that change screens)
+
+After gate 1, the designer adds or updates artboards in the existing claude.ai design canvas (owner's
+choice, 2026-12-05: it stays interactive there), one per screen state the ACs name, at the three
+D0004 breakpoints. It records the canvas link and the approved version id in the spec, so later
+canvas edits cannot silently change what was approved. Its rules come from a visual-language record
+in `docs/design/` (palette, fonts, spacing, card types, layout), extracted from the canvas once.
+
+Because the canvas lives on claude.ai and is private, agents in GitHub Actions cannot open it. So
+`/design` and `/design-check` run in a Claude session (the owner's Claude Code, or a cloud project
+thread) with the artifacts tools and a signed-in browser, never in the CI workflow.
+
+### Checking screens against the design
+
+1. **Deterministic, in CI, blocking** (Playwright): only design tokens (no hard-coded colours, as
+   `noHardcoding.test.ts` does today), axe, no horizontal overflow at the three breakpoints, touch
+   targets at least the D0004 minimum, and every element the ACs name present by role. Where an AC
+   names a visual rule, a Playwright test checks the computed style (for example the colour token
+   of a correction card).
+2. **Design check, in a Claude session, findings through triage** (`/design-check <pr>`): QA opens
+   the approved canvas version and the built screens (Playwright against `pnpm dev` with mocks, or
+   the signed-in browser for the canvas), takes screenshots of the same states at the same
+   breakpoints, and compares them with a rubric. Differences become `Q` findings. The rubric is a
+   grader: Claude drafts it with the owner in a Q&A, the owner approves it (owner, 2026-12-05).
+   Until it is approved, QA uses a plain checklist (layout, colours, type, spacing, states, copy).
+3. **Not used:** pixel-diff baselines. Real screens never match a mock pixel for pixel, baselines
+   would mean committing screenshots (`delivery.md` forbids it), and fonts render differently on
+   Windows and Linux.
+
 ### Human gates
 
 | Gate | Owner action |
 |---|---|
 | 1. ACs approved | comment `/approve-spec` on the spec PR |
+| 1b. Design approved (screen changes only) | comment `/approve-design` on the spec PR |
 | Disputes | `/uphold <id>` or `/dismiss <id>` |
 | 2. Merge | the owner merges, as today |
 
@@ -197,7 +228,8 @@ The engineer turns these into Gherkin at build time.
   journeys and numbered ACs, and opens a draft PR labelled `owner:ai` and `ai:spec-review`.
 - **AC2** `/spec` on an issue that needs owner-only work opens no PR, labels the issue
   `ai:needs-ravi` and comments why.
-- **AC3** `/tests` refuses to start unless the owner has commented `/approve-spec` on the PR.
+- **AC3** `/tests` refuses to start unless the owner has commented `/approve-spec` on the PR, and,
+  for a spec that changes screens, `/approve-design`.
 - **AC4** `/tests` leaves a `Scenarios:` commit then a `Red:` commit with red evidence in the PR, and
   no implementation. Every AC has at least one scenario tagged with it.
 - **AC4a** `/review-tests` reports an AC with no real scenario as a blocking `T` finding, and posts
@@ -210,6 +242,16 @@ The engineer turns these into Gherkin at build time.
   PR `ai:disputed` if any is rejected.
 - **AC8** `/run` on a PR stops at the next gate and says which gate and what the owner should do.
 - **AC9** After two fix rounds with blocking findings still open, the PR gets `ai:stuck`.
+
+### Design (v1.1)
+
+- **AC44** `/design` adds an artboard per screen state the ACs name, at three breakpoints, and writes
+  the canvas link and version id into the spec.
+- **AC45** `/design` on a spec with no screen changes does nothing and says so.
+- **AC46** `/design-check` posts `Q` findings for differences, citing the artboard and breakpoint,
+  and its QA summary line.
+- **AC47** The CI design checks fail a build with a hard-coded colour, horizontal overflow at any
+  breakpoint, or an AC-named element missing.
 
 ### Guardrails
 
@@ -252,7 +294,9 @@ The engineer turns these into Gherkin at build time.
 
 - v1 by 13 Dec (agreed): agent files, commands, hooks, test guard, review and QA lines, metrics script.
   One code PR, about 400 lines plus Markdown agent files; split if over.
-- v1.1 by 20 Dec (agreed): the automation workflow and labels, checked live.
+- v1.1 by 20 Dec (agreed): the automation workflow and labels, checked live; the designer agent,
+  the visual-language record and the design checks.
+- After M1: the design-check rubric, written with the owner in a Q&A.
 - Then the docs PR: `specs.md`, `qa.md`, stage-to-rules map, and rule 2 in `CLAUDE.md` and
   `testing.md` changed from "approve Gherkin scenarios" to "approve ACs".
 
@@ -264,5 +308,7 @@ The engineer turns these into Gherkin at build time.
 - Sonnet for every agent on Pro; revisit Opus for the reviewer after usage data (owner, 2026-12-05).
 - The lead engineer reviews scenarios and tests before any code (owner, 2026-12-05).
 - The AC gate replaces the Gherkin gate for all work, the owner's included (owner, 2026-12-05).
+- Designer agent; designs stay in the claude.ai canvas; separate design gate; rubric drafted by
+  Claude in a Q&A and approved by the owner (owner, 2026-12-05).
 - ADR 0006 records the harness design so it can be revisited as the process evolves (owner,
   2026-12-05). No new tech: Claude Code agents, skills and hooks are features of a tool in use.
