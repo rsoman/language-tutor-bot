@@ -175,8 +175,12 @@ A bug runs the same roles in a different order; there is no separate bug agent.
    the issue describes, commits it as `Red: bug #<issue>`, and opens a draft PR labelled `owner:ai`
    and `bug`, with the failing output as red evidence.
 3. **Check the reproduction (lead engineer).** Confirms the test shows the reported problem, not a
-   neighbouring one, and is tagged with the AC it covers. Findings go through triage. This sets the
-   freeze point.
+   neighbouring one, and is tagged with the AC it covers. Findings go through triage. Once none is
+   open, its run record holds the freeze point, as for `/review-tests`.
+
+The reproduction is a plain test tagged with its AC, or a new scenario in that AC's feature file
+when the bug is visible through the public API or UI. It needs no new Gherkin from a spec, because
+the AC it breaks is already approved.
 4. **Fix (engineer)**, then `/review`, `/qa`, `/triage` and the owner's merge, as for a feature.
 
 No AC gate is needed when the bug breaks an AC the owner already approved. If the bug came from a
@@ -242,7 +246,7 @@ One workflow, `.github/workflows/ai-pipeline.yml`, maps events to the same comma
 
 | Event | Runs |
 |---|---|
-| label `ready` on an issue | `/spec` |
+| label `ready` on an issue | `/spec`, or `/bug` if the issue is labelled `bug` |
 | comment `/approve-spec` on a spec with no screen changes, or `/approve-design` | `/tests`, `/review-tests`, `/triage`, then (if no open blocking test findings) `/implement`, `/review`, `/qa`, `/triage`, as separate jobs in sequence |
 | comment `/fix`, `/uphold`, `/dismiss` | `/fix` then `/review`, `/qa`, `/triage` |
 
@@ -333,6 +337,8 @@ The engineer turns these into Gherkin at build time.
 - **AC9g** The reproduction test is tagged with the AC it covers.
 - **AC9h** The lead engineer's reproduction check reports a test that fails for a different reason
   than the issue describes as a blocking `T` finding, and no fix starts while it is open.
+- **AC9h2** The reproduction check leaves a run record with the freeze point, so the test guard
+  (AC15a) passes a correct `/bug` PR.
 - **AC9i** After the fix, the reproduction test passes and the PR goes through review, QA and triage
   like a feature PR.
 
