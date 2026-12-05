@@ -88,7 +88,8 @@ Two reviews by the lead engineer: one of the scenarios and tests against the ACs
 Requirements come from the owner through a GitHub issue. The product owner agent does not invent
 them; it gathers, checks and structures them.
 
-- **Issue forms.** `.github/ISSUE_TEMPLATE/feature.yml` and `bug.yml` (GitHub config, no new tech).
+- **Issue forms.** `.github/ISSUE_TEMPLATE/feature.yml` and `bug.yml` (GitHub config, no new tech),
+  added in the v1 code PR by an ordinary session, like `harness/`, since no agent role writes `.github/`.
   Feature fields: who it is for and what they want to do (required), why and which milestone, the
   journey in the owner's words, must-haves (required), out of scope, known constraints, links
   (canvas artboard, specs, ADRs). Bug fields: steps to reproduce, expected, actual (all required),
@@ -239,7 +240,7 @@ reproduction test keeps it from coming back.
 ### State labels
 
 `ai:spec-review`, `ai:building`, `ai:in-review`, `ai:fixing`, `ai:disputed`, `ai:stuck`,
-`ai:ready-to-merge`, plus `ai:needs-human` on an issue an agent refused, `ai:needs-spec` on a bug issue
+`ai:ready-to-merge`, plus `ai:needs-human` on an issue an agent refused or asked questions about, `ai:needs-spec` on a bug issue
 that no AC covers, and `bug` on bug issues and their PRs.
 
 ### Ownership and quality labels
@@ -319,7 +320,7 @@ Every step run through the `harness-step` wrapper or the workflow leaves one run
   record in v1. Per-step output tokens in an interactive transcript are placeholders, so a hook
   could not report them correctly. Steps that set a freeze point or pass work on (`/review-tests`,
   the `/bug` reproduction check) must therefore run through the wrapper or the workflow, or the
-  test guard fails the PR (AC15a).
+  test guard fails the PR (AC40).
 - **`harness`** is a short hash of the harness configuration that ran: the files under
   `.claude/agents/`, `.claude/skills/`, `.claude/settings.json` and `harness/guardrails.toml`, plus
   the model and turn cap. It lets before-and-after comparisons tell which version produced which
@@ -386,155 +387,157 @@ The engineer turns these into Gherkin at build time.
 
 - **AC1** `/spec <issue>` creates `specs/NNN-name.md` with the next free number, goal, out of scope,
   journeys and numbered ACs, and opens a draft PR labelled `owner:ai` and `ai:spec-review`.
-- **AC1a** Every AC in a spec from `/spec` names its source, and the spec has an "Assumptions"
+- **AC2** Every AC in a spec from `/spec` names its source, and the spec has an "Assumptions"
   section (possibly empty).
-- **AC1b** `/spec` on an issue that leaves a required decision open posts numbered questions with
+- **AC3** `/spec` on an issue that leaves a required decision open posts numbered questions with
   recommended answers, labels the issue `ai:needs-human`, and writes no spec.
-- **AC1c** `/spec` does not ask again about anything the issue already answers.
-- **AC1d** `/spec` flags a conflict between the issue and an accepted ADR or design record in its
+- **AC4** `/spec` does not ask again about anything the issue already answers.
+- **AC5** `/spec` flags a conflict between the issue and an accepted ADR or design record in its
   questions, naming both.
-- **AC1e** `/issue` asks for every required field of the matching form before showing a draft.
-- **AC1f** `/issue` creates nothing until the owner confirms the shown draft; on "no" or changes,
+- **AC6** `.github/ISSUE_TEMPLATE/feature.yml` and `bug.yml` exist and mark the required fields
+  listed above as required.
+- **AC7** `/issue` asks for every required field of the matching form before showing a draft.
+- **AC8** `/issue` creates nothing until the owner confirms the shown draft; on "no" or changes,
   it revises and shows it again.
-- **AC1g** `/issue` reports open issues or specs that look like duplicates before drafting.
-- **AC1h** An issue created by `/issue` follows the form's layout and carries `bug` or `feature`
+- **AC9** `/issue` reports open issues or specs that look like duplicates before drafting.
+- **AC10** An issue created by `/issue` follows the form's layout and carries `bug` or `feature`
   and an area label.
-- **AC2** `/spec` on an issue that needs owner-only work opens no PR, labels the issue
+- **AC11** `/spec` on an issue that needs owner-only work opens no PR, labels the issue
   `ai:needs-human` and comments why.
-- **AC3** `/tests` refuses to start unless the owner has commented `/approve-spec` on the PR, and,
+- **AC12** `/tests` refuses to start unless the owner has commented `/approve-spec` on the PR, and,
   for a spec that changes screens, `/approve-design`.
-- **AC4** `/tests` leaves a `Scenarios:` commit then a `Red:` commit with red evidence in the PR, and
+- **AC13** `/tests` leaves a `Scenarios:` commit then a `Red:` commit with red evidence in the PR, and
   no implementation. Every AC has at least one scenario tagged with it.
-- **AC4a** `/review-tests` reports an AC with no real scenario as a blocking `T` finding, and posts
+- **AC14** `/review-tests` reports an AC with no real scenario as a blocking `T` finding, and posts
   its own summary line.
-- **AC4b** `/implement` refuses to start while a blocking `T` finding is open, and its commits change
+- **AC15** `/implement` refuses to start while a blocking `T` finding is open, and its commits change
   no test or `.feature` file.
-- **AC5** `/review` posts findings with ids and ends its summary with the review line.
-- **AC6** `/qa` posts one report with ids and the QA line, and leaves the working tree clean.
-- **AC7** `/triage` answers every open finding with accept or reject plus a reason, and labels the
+- **AC16** `/review` posts findings with ids and ends its summary with the review line.
+- **AC17** `/qa` posts one report with ids and the QA line, and leaves the working tree clean.
+- **AC18** `/triage` answers every open finding with accept or reject plus a reason, and labels the
   PR `ai:disputed` if any is rejected.
-- **AC8** `/run` on a PR stops at the next gate and says which gate and what the owner should do.
-- **AC9** After two fix rounds with blocking findings still open, the PR gets `ai:stuck`.
-- **AC9j** `uv run harness-step <step> <pr>` runs the step with `HARNESS_ROLE` set for its role,
+- **AC19** `/run` on a PR stops at the next gate and says which gate and what the owner should do.
+- **AC20** After two fix rounds with blocking findings still open, the PR gets `ai:stuck`.
+- **AC21** `uv run harness-step <step> <pr>` runs the step with `HARNESS_ROLE` set for its role,
   posts one run record with the token fields from the result message, and exits non-zero without
   posting if the run produced no result message.
-- **AC9a** `/approve-spec`, `/approve-design`, `/uphold`, `/dismiss` and `/allow-test-change` from
+- **AC22** `/approve-spec`, `/approve-design`, `/uphold`, `/dismiss` and `/allow-test-change` from
   anyone other than `HARNESS_OWNER` change nothing, and the next step says it ignored them.
-- **AC9b** `/uphold` or `/dismiss` with an id that is not an open finding on the PR changes nothing
+- **AC23** `/uphold` or `/dismiss` with an id that is not an open finding on the PR changes nothing
   and replies with the open ids.
-- **AC9c** `/run` on a closed or merged PR, or on an issue labelled `ai:needs-human`, runs nothing and
+- **AC24** `/run` on a closed or merged PR, or on an issue labelled `ai:needs-human`, runs nothing and
   says why. `/run` on an issue with no PR runs `/spec`, or `/bug` if the issue is labelled `bug`.
 
 ### Bugs (v1)
 
-- **AC9d** `/bug` posts a triage comment naming the spec file and AC the bug breaks.
-- **AC9e** `/bug` on behaviour no AC covers opens no PR, labels the issue `ai:needs-spec`, and says
+- **AC25** `/bug` posts a triage comment naming the spec file and AC the bug breaks.
+- **AC26** `/bug` on behaviour no AC covers opens no PR, labels the issue `ai:needs-spec`, and says
   which spec it would change.
-- **AC9f** `/bug` opens a draft PR labelled `owner:ai` and `bug` whose first commit is a `Red: bug
+- **AC27** `/bug` opens a draft PR labelled `owner:ai` and `bug` whose first commit is a `Red: bug
   #<issue>` test that fails, with the failing output in the PR, before any fix commit.
-- **AC9g** The reproduction test is tagged with the AC it covers.
-- **AC9h** The lead engineer's reproduction check reports a test that fails for a different reason
+- **AC28** The reproduction test is tagged with the AC it covers.
+- **AC29** The lead engineer's reproduction check reports a test that fails for a different reason
   than the issue describes as a blocking `T` finding, and no fix starts while it is open.
-- **AC9h2** The reproduction check leaves a run record with the freeze point, so the test guard
-  (AC15a) passes a correct `/bug` PR.
-- **AC9i** After the fix, the reproduction test passes and the PR goes through review, QA and triage
+- **AC30** The reproduction check leaves a run record with the freeze point, so the test guard
+  (AC40) passes a correct `/bug` PR.
+- **AC31** After the fix, the reproduction test passes and the PR goes through review, QA and triage
   like a feature PR.
 
 ### Guardrails
 
-- **AC10** The hook blocks a write outside the role's allowed paths and tells the agent why.
-- **AC11** The hook blocks writes to the always-forbidden paths for every role.
-- **AC12** The hook allows a write inside the allowed paths.
-- **AC13** With no `HARNESS_ROLE` set (the owner's own sessions), the hook allows everything. The
+- **AC32** The hook blocks a write outside the role's allowed paths and tells the agent why.
+- **AC33** The hook blocks writes to the always-forbidden paths for every role.
+- **AC34** The hook allows a write inside the allowed paths.
+- **AC35** With no `HARNESS_ROLE` set (the owner's own sessions), the hook allows everything. The
   automation workflow sets `HARNESS_ROLE` on every agent job and fails the job before Claude starts
   if it is empty.
-- **AC14** With an unknown `HARNESS_ROLE`, the hook blocks every write.
-- **AC14a** With any `HARNESS_ROLE`, a write to `harness/` or `metrics/` is blocked.
-- **AC14b** If the hook cannot read its input or its config, it blocks (exit code 2) and says why.
-- **AC15** The test guard fails a PR when a test or `.feature` file changed after the freeze point, and passes when the owner
+- **AC36** With an unknown `HARNESS_ROLE`, the hook blocks every write.
+- **AC37** With any `HARNESS_ROLE`, a write to `harness/` or `metrics/` is blocked.
+- **AC38** If the hook cannot read its input or its config, it blocks (exit code 2) and says why.
+- **AC39** The test guard fails a PR when a test or `.feature` file changed after the freeze point, and passes when the owner
   commented `/allow-test-change` or nothing changed.
-- **AC15a** The test guard fails an `owner:ai` PR that has implementation commits but no recorded
+- **AC40** The test guard fails an `owner:ai` PR that has implementation commits but no recorded
   freeze point, and says so.
 
 ### Metrics script
 
 Positive:
 
-- **AC16** A merged PR labelled `owner:ai`, opened 2026-12-01T10:00:00Z and merged
+- **AC41** A merged PR labelled `owner:ai`, opened 2026-12-01T10:00:00Z and merged
   2026-12-01T13:30:00Z with 120 additions and 30 deletions, becomes one row with owner `ai`, state
   `merged`, lead_time_hours `3.5` and changed_lines `150`.
-- **AC17** Rows are sorted by PR number (PRs 7, 3, 12 give rows 3, 7, 12).
-- **AC18** With two review summary lines, `blocking=2 nonblocking=3` then `blocking=0 nonblocking=1`,
+- **AC42** Rows are sorted by PR number (PRs 7, 3, 12 give rows 3, 7, 12).
+- **AC43** With two review summary lines, `blocking=2 nonblocking=3` then `blocking=0 nonblocking=1`,
   the row has review_runs `2`, blocking_first `2`, nonblocking_first `3`.
-- **AC19** Findings are judged by the rule above: one accepted by the engineer, one dismissed by the
+- **AC44** Findings are judged by the rule above: one accepted by the engineer, one dismissed by the
   owner, one with the owner's thumbs up, one with no answer give findings_valid `2`,
   findings_invalid `1`, findings_unjudged `1`.
-- **AC20** An issue labelled `escaped-defect` whose body says `Defect from #12` gives row 12
+- **AC45** An issue labelled `escaped-defect` whose body says `Defect from #12` gives row 12
   escaped_defects `1`.
-- **AC21** Run records `role=engineer turns=20 duration_s=300` and `role=lead-engineer turns=10
+- **AC46** Run records `role=engineer turns=20 duration_s=300` and `role=lead-engineer turns=10
   duration_s=1500` give ai_runs `2`, turns_eng `20`, turns_lead `10`, ai_duration_min `30.0`.
-- **AC21a** Run records with token fields fill the per-role and per-step token columns,
+- **AC47** Run records with token fields fill the per-role and per-step token columns,
   `cache_read_share` and `est_usd_total`.
-- **AC21b** On a PR with `/review` round 1 and 2, one `/fix` and one run that ended `stuck`, only
+- **AC48** On a PR with `/review` round 1 and 2, one `/fix` and one run that ended `stuck`, only
   the round 2 review, the fix and the stuck run count towards `tokens_rework` and `est_usd_rework`.
-- **AC21d** A PR whose spec lists AC1 to AC7 has ac_count `7`; a PR with no spec file has an empty
+- **AC49** A PR whose spec lists AC1 to AC18 has ac_count `7`; a PR with no spec file has an empty
   ac_count.
-- **AC21e** Run records with two different `harness` hashes give both in harness_versions, in
+- **AC50** Run records with two different `harness` hashes give both in harness_versions, in
   first-seen order.
-- **AC21c** A run record without token fields (older format) still counts for runs, turns and
+- **AC51** A run record without token fields (older format) still counts for runs, turns and
   duration, and leaves the token columns empty rather than zero.
-- **AC22** Every check run on the PR's first commit succeeded, skipped or was neutral:
+- **AC52** Every check run on the PR's first commit succeeded, skipped or was neutral:
   ci_first_pass `true`.
-- **AC23** Three commits before the first review summary and two after: rework_commits `2`.
-- **AC24** Test-review and QA lines fill test_review_blocking_first, qa_runs and qa_blocking_first.
-- **AC25** Two `accept` and one `reject` triage replies, one `/uphold` and one `/dismiss` give
+- **AC53** Three commits before the first review summary and two after: rework_commits `2`.
+- **AC54** Test-review and QA lines fill test_review_blocking_first, qa_runs and qa_blocking_first.
+- **AC55** Two `accept` and one `reject` triage replies, one `/uphold` and one `/dismiss` give
   findings_accepted `2`, findings_rejected `1`, disputes_upheld `1`, disputes_dismissed `1`.
 
 Negative:
 
-- **AC26** No `GITHUB_TOKEN`: exit code 2, the message says "Set GITHUB_TOKEN", the CSV is unchanged.
-- **AC27** GitHub answers 401: exit code 1, the message says the token was refused, the CSV is
+- **AC56** No `GITHUB_TOKEN`: exit code 2, the message says "Set GITHUB_TOKEN", the CSV is unchanged.
+- **AC57** GitHub answers 401: exit code 1, the message says the token was refused, the CSV is
   unchanged.
-- **AC28** GitHub answers 429, or 403 with `x-ratelimit-remaining: 0`: exit code 1, the message says when
+- **AC58** GitHub answers 429, or 403 with `x-ratelimit-remaining: 0`: exit code 1, the message says when
   the limit resets, the CSV is unchanged.
-- **AC29** A malformed summary line (`vaikhari-review v1 blocking=two`) is ignored: review_runs `0`,
+- **AC59** A malformed summary line (`vaikhari-review v1 blocking=two`) is ignored: review_runs `0`,
   blocking_first empty.
-- **AC30** A reaction or reply from anyone other than the owner does not judge a finding.
-- **AC31** A summary line from an account other than the bots and the owner is ignored.
-- **AC32** One failed check run on the first commit, even if a later commit passed: ci_first_pass
+- **AC60** A reaction or reply from anyone other than the owner does not judge a finding.
+- **AC61** A summary line from an account other than the bots and the owner is ignored.
+- **AC62** One failed check run on the first commit, even if a later commit passed: ci_first_pass
   `false`.
 
 Edge:
 
-- **AC33** An open PR has state `open` and an empty lead_time_hours; a PR closed without merging has
+- **AC63** An open PR has state `open` and an empty lead_time_hours; a PR closed without merging has
   state `closed` and an empty lead_time_hours.
-- **AC34** A PR with no owner label has an empty owner.
-- **AC35** A PR with both owner labels stops the run with exit code 1, names the PR, and leaves the
+- **AC64** A PR with no owner label has an empty owner.
+- **AC65** A PR with both owner labels stops the run with exit code 1, names the PR, and leaves the
   CSV unchanged.
-- **AC36** 130 PRs over two API pages give 130 rows; no PRs give only the header row.
-- **AC37** No check runs on the first commit: ci_first_pass empty.
-- **AC38** A title with commas and quotes (`Fix "login", again`) reads back unchanged from the CSV.
+- **AC66** 130 PRs over two API pages give 130 rows; no PRs give only the header row.
+- **AC67** No check runs on the first commit: ci_first_pass empty.
+- **AC68** A title with commas and quotes (`Fix "login", again`) reads back unchanged from the CSV.
 
 ### Automation (v1.1, checked live on `main` with throwaway issues)
 
-- **AC39** The `ready` label from `HARNESS_OWNER` runs `/spec`; from anyone else, or with
+- **AC69** The `ready` label from `HARNESS_OWNER` runs `/spec`; from anyone else, or with
   `HARNESS_ENABLED` off, nothing runs.
-- **AC40** For a spec that changes screens, `/approve-spec` runs nothing more and the PR waits for
+- **AC70** For a spec that changes screens, `/approve-spec` runs nothing more and the PR waits for
   `/approve-design`. Otherwise `/approve-spec` (or `/approve-design`) from `HARNESS_OWNER` runs tests, test review, triage, implement, review, QA and
   triage as separate jobs.
-- **AC41** Two features started together run one after the other.
-- **AC42** `review.yml` does not review PRs labelled `owner:ai`.
-- **AC43** Every job leaves a run record with token fields. The first three live features also record by hand how much
+- **AC71** Two features started together run one after the other.
+- **AC72** `review.yml` does not review PRs labelled `owner:ai`.
+- **AC73** Every job leaves a run record with token fields. The first three live features also record by hand how much
   of the 5-hour subscription window they used.
 
 ### Design (v1.1)
 
-- **AC44** `/design` adds an artboard per screen state the ACs name, at three breakpoints, and writes
+- **AC74** `/design` adds an artboard per screen state the ACs name, at three breakpoints, and writes
   the canvas link and version id into the spec.
-- **AC45** `/design` on a spec with no screen changes does nothing and says so.
-- **AC46** `/design-check` posts `Q` findings for differences, citing the artboard and breakpoint,
+- **AC75** `/design` on a spec with no screen changes does nothing and says so.
+- **AC76** `/design-check` posts `Q` findings for differences, citing the artboard and breakpoint,
   and its QA summary line.
-- **AC47** The CI design checks fail a build with a hard-coded colour, horizontal overflow at any
+- **AC77** The CI design checks fail a build with a hard-coded colour, horizontal overflow at any
   breakpoint, or an AC-named element missing.
 
 ## Non-behavioural criteria
