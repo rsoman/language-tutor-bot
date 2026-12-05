@@ -71,6 +71,7 @@ Two reviews by the lead engineer: one of the scenarios and tests against the ACs
 | Step | Agent | Reads | Writes | Rules it loads |
 |---|---|---|---|---|
 | `/design <pr>` (screen changes only) | designer | approved ACs, `docs/design/`, the design canvas | new or changed artboards in the claude.ai design canvas, a design link and version in the spec | `docs/design/` (visual language rules, from the canvas) |
+| `/issue <rough line>` (interactive only) | product-owner | the owner's answers, open issues, `specs/` | a GitHub issue, after the owner's OK | spec template |
 | `/spec <issue>` | product-owner | the issue, `specs/`, `docs/design/`, `docs/adr/` | `specs/NNN-name.md`, draft PR | spec template, `adr-and-design.md` |
 | `/tests <pr>` | engineer | approved spec | `.feature` files, tests (red) | `code-style.md`, `testing.md`, `security.md`, plus `python.md` and `architecture.md` or `react.md` by folder |
 | `/review-tests <pr>` | lead-engineer | spec ACs, scenarios, tests, red output | findings `T1`, `T2`... | `testing.md`, `review.md` |
@@ -82,7 +83,44 @@ Two reviews by the lead engineer: one of the scenarios and tests against the ACs
 | `/bug <issue>` | lead-engineer, then engineer | the bug issue, specs, code | triage comment, reproduction test, fix | as `/tests` and `/review-tests` |
 | `/run <issue or pr>` | none (runs the steps) | PR state labels | whatever the next steps write | none |
 
+### Requirements intake (`/issue`, product owner)
+
+Requirements come from the owner through a GitHub issue. The product owner agent does not invent
+them; it gathers, checks and structures them.
+
+- **Issue forms.** `.github/ISSUE_TEMPLATE/feature.yml` and `bug.yml` (GitHub config, no new tech).
+  Feature fields: who it is for and what they want to do (required), why and which milestone, the
+  journey in the owner's words, must-haves (required), out of scope, known constraints, links
+  (canvas artboard, specs, ADRs). Bug fields: steps to reproduce, expected, actual (all required),
+  where (browser, screen size, language), how often, since when or which PR.
+- **`/issue` runs a Q&A** in Claude Code, interactive only. The owner starts it with a rough line
+  (`/issue bug: word help closes on mobile`). The agent asks a few questions at a time, each with a
+  suggested answer, following the form's fields. Before writing anything it searches open issues
+  and specs for duplicates or overlaps and says so.
+- **The owner confirms before anything is created.** The agent shows the full issue (body in the
+  form's layout, labels such as `bug`, area and milestone) and creates it only after the owner says
+  yes. Creating an issue on a public repository is an outward action.
+- The owner adds `ready` when the pipeline should pick it up. Issues can still be written by hand
+  with the form.
+
 ### The spec (product owner)
+
+**Sources, in priority order:** the issue (what), the roadmap or milestone plan (why, priority),
+ADRs and design records (constraints), existing specs (consistency, no overlap), the design canvas
+(screens). When two sources conflict, the agent flags it rather than choosing.
+
+**Gaps become questions, not guesses.** Answers already in the issue are settled; the agent asks
+only about real gaps, mostly technical ones (an ADR conflict, an unclear edge case).
+
+- In Claude Code, `/spec` runs a short Q&A before drafting.
+- In automation, it posts numbered questions on the issue, each with a recommended answer, labels
+  it `ai:needs-human`, and stops; the owner's answers restart it. At most one question round before
+  drafting, and a second only if the answers open new gaps.
+- Small assumptions go in an "Assumptions" section that the owner confirms at the AC gate.
+
+**Traceability.** Each AC names its source: an issue line, an ADR or design record, or a question
+answer. An AC with no source is a finding at the AC gate.
+
 
 The spec has the goal, out of scope, user journeys, and numbered acceptance criteria `AC1`, `AC2`...
 written as plain sentences. ACs cover the happy path, the negative cases (bad input, no auth, other
@@ -348,6 +386,19 @@ The engineer turns these into Gherkin at build time.
 
 - **AC1** `/spec <issue>` creates `specs/NNN-name.md` with the next free number, goal, out of scope,
   journeys and numbered ACs, and opens a draft PR labelled `owner:ai` and `ai:spec-review`.
+- **AC1a** Every AC in a spec from `/spec` names its source, and the spec has an "Assumptions"
+  section (possibly empty).
+- **AC1b** `/spec` on an issue that leaves a required decision open posts numbered questions with
+  recommended answers, labels the issue `ai:needs-human`, and writes no spec.
+- **AC1c** `/spec` does not ask again about anything the issue already answers.
+- **AC1d** `/spec` flags a conflict between the issue and an accepted ADR or design record in its
+  questions, naming both.
+- **AC1e** `/issue` asks for every required field of the matching form before showing a draft.
+- **AC1f** `/issue` creates nothing until the owner confirms the shown draft; on "no" or changes,
+  it revises and shows it again.
+- **AC1g** `/issue` reports open issues or specs that look like duplicates before drafting.
+- **AC1h** An issue created by `/issue` follows the form's layout and carries `bug` or `feature`
+  and an area label.
 - **AC2** `/spec` on an issue that needs owner-only work opens no PR, labels the issue
   `ai:needs-human` and comments why.
 - **AC3** `/tests` refuses to start unless the owner has commented `/approve-spec` on the PR, and,
@@ -512,6 +563,9 @@ Edge:
 ## Decisions
 
 - Five role agents with handoffs through files (owner, 2026-12-05).
+- Requirements intake: issue forms, `/issue` Q&A with the owner's OK before creating, `/spec`
+  question round and assumptions, AC sources; `/plan` from the roadmap later, after M1 (owner,
+  2026-12-05).
 - Bugs get their own command (`/bug`), not their own agent; reproduce first (owner, 2026-12-05).
 - The product owner writes journeys and ACs; the engineer writes Gherkin (owner, 2026-12-05).
 - Findings loop with engineer accept or reject, owner rules on disputes, max 2 rounds (owner, 2026-12-05).
