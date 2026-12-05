@@ -97,7 +97,9 @@ owner does not write Gherkin.
    scenario that really tests it (not just a tag), that negative and edge ACs are covered, that the
    tests fail for the right reason, and that they follow `testing.md`. Findings `T1`, `T2`... go
    through triage like any other. Fixes to tests are new `Red:` commits.
-3. Tests are frozen at the last `Red:` commit once the test review has no open blocking findings.
+3. Tests are frozen once the test review has no open blocking findings. The freeze point is the
+   commit SHA in that test review's run record, written by the workflow or the lead engineer, not
+   a commit message the engineer chooses.
 4. `/implement`: the engineer writes the code, runs the pre-push checks, commits, pushes, and marks
    the PR ready.
 
@@ -220,7 +222,7 @@ One workflow, `.github/workflows/ai-pipeline.yml`, maps events to the same comma
 | Event | Runs |
 |---|---|
 | label `ready` on an issue | `/spec` |
-| comment `/approve-spec` | `/tests`, `/review-tests`, `/triage`, then (if no open blocking test findings) `/implement`, `/review`, `/qa`, `/triage`, as separate jobs in sequence |
+| comment `/approve-spec` on a spec with no screen changes, or `/approve-design` | `/tests`, `/review-tests`, `/triage`, then (if no open blocking test findings) `/implement`, `/review`, `/qa`, `/triage`, as separate jobs in sequence |
 | comment `/fix`, `/uphold`, `/dismiss` | `/fix` then `/review`, `/qa`, `/triage` |
 
 Each job is its own `claude-code-action` run, so each agent starts with a fresh context. Conditions:
@@ -305,14 +307,16 @@ The engineer turns these into Gherkin at build time.
 - **AC10** The hook blocks a write outside the role's allowed paths and tells the agent why.
 - **AC11** The hook blocks writes to the always-forbidden paths for every role.
 - **AC12** The hook allows a write inside the allowed paths.
-- **AC13** With no `HARNESS_ROLE` set (the owner's own sessions), the hook allows everything.
+- **AC13** With no `HARNESS_ROLE` set (the owner's own sessions), the hook allows everything. The
+  automation workflow sets `HARNESS_ROLE` on every agent job and fails the job before Claude starts
+  if it is empty.
 - **AC14** With an unknown `HARNESS_ROLE`, the hook blocks every write.
 - **AC14a** With any `HARNESS_ROLE`, a write to `harness/` or `metrics/` is blocked.
 - **AC14b** If the hook cannot read its input or its config, it blocks (exit code 2) and says why.
-- **AC15** The test guard fails a PR when a `Red:` test file changed later, and passes when the owner
+- **AC15** The test guard fails a PR when a test or `.feature` file changed after the freeze point, and passes when the owner
   commented `/allow-test-change` or nothing changed.
-- **AC15a** The test guard fails an `owner:ai` PR that has implementation commits but no `Red:`
-  commit, and says so.
+- **AC15a** The test guard fails an `owner:ai` PR that has implementation commits but no recorded
+  freeze point, and says so.
 
 ### Metrics script
 
@@ -331,7 +335,8 @@ Positive:
   escaped_defects `1`.
 - **AC21** Run records `role=engineer turns=20 duration_s=300` and `role=lead-engineer turns=10
   duration_s=1500` give ai_runs `2`, turns_eng `20`, turns_lead `10`, ai_duration_min `30.0`.
-- **AC22** Every check run on the PR's first commit succeeded: ci_first_pass `true`.
+- **AC22** Every check run on the PR's first commit succeeded, skipped or was neutral:
+  ci_first_pass `true`.
 - **AC23** Three commits before the first review summary and two after: rework_commits `2`.
 - **AC24** Test-review and QA lines fill test_review_blocking_first, qa_runs and qa_blocking_first.
 - **AC25** Two `accept` and one `reject` triage replies, one `/uphold` and one `/dismiss` give
@@ -342,7 +347,7 @@ Negative:
 - **AC26** No `GITHUB_TOKEN`: exit code 2, the message says "Set GITHUB_TOKEN", the CSV is unchanged.
 - **AC27** GitHub answers 401: exit code 1, the message says the token was refused, the CSV is
   unchanged.
-- **AC28** GitHub answers 403 with `x-ratelimit-remaining: 0`: exit code 1, the message says when
+- **AC28** GitHub answers 429, or 403 with `x-ratelimit-remaining: 0`: exit code 1, the message says when
   the limit resets, the CSV is unchanged.
 - **AC29** A malformed summary line (`vaikhari-review v1 blocking=two`) is ignored: review_runs `0`,
   blocking_first empty.
@@ -366,7 +371,8 @@ Edge:
 
 - **AC39** The `ready` label from `rsoman` runs `/spec`; from anyone else, or with
   `HARNESS_ENABLED` off, nothing runs.
-- **AC40** `/approve-spec` from `rsoman` runs tests, test review, triage, implement, review, QA and
+- **AC40** For a spec that changes screens, `/approve-spec` runs nothing more and the PR waits for
+  `/approve-design`. Otherwise `/approve-spec` (or `/approve-design`) from `rsoman` runs tests, test review, triage, implement, review, QA and
   triage as separate jobs.
 - **AC41** Two features started together run one after the other.
 - **AC42** `review.yml` does not review PRs labelled `owner:ai`.

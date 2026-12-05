@@ -57,6 +57,7 @@ The owner hand-writes (do NOT implement these unless a spec explicitly says so):
   word lookup results. Specs describe their shape; routes use `response_model=None`.
 - RAG: chunking, embeddings, retrieval
 - Eval datasets, graders, rubrics
-- Guardrails and token budget logic
+- Guardrails and token budget logic of the tutor app (not the delivery harness's hooks and turn
+  caps, which Claude may write; ADR 0006)
 
 If a task touches these areas, stop and describe what you would do instead of writing it.
