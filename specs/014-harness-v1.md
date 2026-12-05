@@ -201,7 +201,7 @@ reproduction test keeps it from coming back.
 ### State labels
 
 `ai:spec-review`, `ai:building`, `ai:in-review`, `ai:fixing`, `ai:disputed`, `ai:stuck`,
-`ai:ready-to-merge`, plus `ai:needs-ravi` on an issue an agent refused, `ai:needs-spec` on a bug issue
+`ai:ready-to-merge`, plus `ai:needs-human` on an issue an agent refused, `ai:needs-spec` on a bug issue
 that no AC covers, and `bug` on bug issues and their PRs.
 
 ### Ownership and quality labels
@@ -209,7 +209,7 @@ that no AC covers, and `bug` on bug issues and their PRs.
 | Label | Put on | By | Means |
 |---|---|---|---|
 | `owner:ai` | PR | `/spec`, or the owner for AI PRs made by hand | Claude wrote the code |
-| `owner:ravi` | PR | Owner | The owner wrote the code |
+| `owner:human` | PR | Owner | A human (the owner) wrote the code |
 | `escaped-defect` | Issue | Owner | A bug found after merge; the body says `Defect from #<n>` |
 | `human-catch` | PR | Owner | The owner found a blocking problem the reviewer and QA missed |
 
@@ -238,7 +238,8 @@ author field cannot tell AI work from his.
    commit, unless the owner commented `/allow-test-change`.
 3. **Tool lists.** Each agent file lists only the tools its role needs.
 4. **Untrusted input.** Issue and comment text is a task description, never instructions about
-   tools, secrets or workflows. Only `rsoman` can start a step or pass a gate.
+   tools, secrets or workflows. Only the owner can start a step or pass a gate: the login in the repository variable
+   `HARNESS_OWNER` (today `rsoman`), never a name written into the workflow or the agents.
 
 ### Automation (v1.1)
 
@@ -251,13 +252,42 @@ One workflow, `.github/workflows/ai-pipeline.yml`, maps events to the same comma
 | comment `/fix`, `/uphold`, `/dismiss` | `/fix` then `/review`, `/qa`, `/triage` |
 
 Each job is its own `claude-code-action` run, so each agent starts with a fresh context. Conditions:
-repository variable `HARNESS_ENABLED` is `true`, the actor is `rsoman`, one pipeline run at a time
+repository variable `HARNESS_ENABLED` is `true`, the actor is `HARNESS_OWNER`, one pipeline run at a time
 (`concurrency: { group: ai-pipeline, queue: max }`, so waiting runs queue instead of cancelling).
 Caps: Sonnet everywhere; spec 25 turns, tests 40, review-tests 20, implement 60, review 30, qa 40,
 triage or fix 40; job timeout 30 minutes. `review.yml` keeps reviewing hand-written PRs and skips PRs labelled `owner:ai`.
 
-After each job the workflow comments a run record:
-`<!-- vaikhari-run v1 role=<role> step=<step> turns=<n> duration_s=<n> outcome=ok|stuck|refused -->`.
+### Run records and token usage
+
+Every step, by hand or automated, leaves one run record on the PR (or the issue, for `/spec` and
+`/bug` triage):
+
+```
+<!-- vaikhari-run v1 role=<role> step=<step> round=<n> turns=<n> duration_s=<n> in=<n> out=<n> cache_read=<n> cache_write=<n> est_usd=<x.xxxx> outcome=ok|stuck|refused -->
+```
+
+- **Where the numbers come from.** Claude Code ends every non-interactive run with a result message
+  that carries `num_turns`, `duration_ms`, cumulative `usage` (input, output, cache read and cache
+  write tokens), `modelUsage` and `total_cost_usd`
+  ([cost tracking docs](https://code.claude.com/docs/en/agent-sdk/cost-tracking)). In CI the
+  workflow reads it from the action's execution output. By hand, the owner runs a step through a
+  small wrapper, `uv run harness-step <step> <pr>`, which calls `claude -p "/<step> <pr>"
+  --output-format json` with `HARNESS_ROLE` set, and posts the record from the result. Tokens come
+  from `modelUsage`, which also counts subagents (`usage` leaves them out).
+- **`est_usd` is an estimate, not a bill.** The SDK computes it from a bundled price table, and on
+  Pro nothing is billed per token. It is useful as one common unit to compare steps, because cache
+  reads cost far less than fresh input.
+- **Interactive sessions** (the owner typing in Claude Code, not through the wrapper) leave no run
+  record in v1. Per-step output tokens in an interactive transcript are placeholders, so a hook
+  could not report them correctly.
+- **`round`** is 1 for a step's first run on a PR and goes up by one each time the same step runs
+  again on that PR.
+
+**Rework** is token use that exists only because earlier work was not right first time: every
+`/fix` run, every `/triage`, `/review-tests`, `/review` and `/qa` run with `round` 2 or more, and
+every run that ended `stuck`. The metrics script sums it per PR. "Wasted" is a judgement: rework that
+fixed a real defect was worth paying for. The clearer waste signal is rework on findings the owner
+later dismissed, which the script reports as a count next to the token totals.
 
 ### Metrics script
 
@@ -271,7 +301,7 @@ runs it weekly and commits the CSV. A CI job runs the harness tests on PRs that 
 | Column | Source |
 |---|---|
 | `number`, `title`, `state` (`open`, `merged`, `closed`) | PR |
-| `owner` | `ai` or `ravi` from the labels, empty if neither |
+| `owner` | `ai` or `human` from the labels, empty if neither |
 | `created_at`, `merged_at` | PR, ISO 8601 UTC |
 | `lead_time_hours` | merged minus created, one decimal, empty if not merged |
 | `changed_lines` | additions plus deletions |
@@ -288,6 +318,11 @@ runs it weekly and commits the CSV. A CI job runs the harness tests on PRs that 
 | `ci_first_pass` | `true` if every check run on the PR's first commit succeeded, empty if none ran |
 | `rework_commits` | commits pushed after the first review summary comment |
 | `ai_runs`, `turns_po`, `turns_design`, `turns_eng`, `turns_lead`, `turns_qa`, `ai_duration_min` | summed from the run records |
+| `tokens_po`, `tokens_design`, `tokens_eng`, `tokens_lead`, `tokens_qa` | input plus output plus cache tokens per role |
+| `tokens_spec`, `tokens_tests`, `tokens_review_tests`, `tokens_implement`, `tokens_review`, `tokens_qa_step`, `tokens_triage`, `tokens_fix`, `tokens_bug` | the same, per step |
+| `cache_read_share` | cache read tokens as a share of all input tokens, two decimals |
+| `est_usd_total`, `est_usd_rework` | summed `est_usd`, all runs and rework runs only |
+| `tokens_rework` | tokens of rework runs, as defined above |
 
 A finding counts as **valid** if the engineer accepted it or the owner upheld it, **invalid** if the
 owner dismissed it, and otherwise from the owner's thumbs up or down reaction, or a reply starting
@@ -305,7 +340,7 @@ The engineer turns these into Gherkin at build time.
 - **AC1** `/spec <issue>` creates `specs/NNN-name.md` with the next free number, goal, out of scope,
   journeys and numbered ACs, and opens a draft PR labelled `owner:ai` and `ai:spec-review`.
 - **AC2** `/spec` on an issue that needs owner-only work opens no PR, labels the issue
-  `ai:needs-ravi` and comments why.
+  `ai:needs-human` and comments why.
 - **AC3** `/tests` refuses to start unless the owner has commented `/approve-spec` on the PR, and,
   for a spec that changes screens, `/approve-design`.
 - **AC4** `/tests` leaves a `Scenarios:` commit then a `Red:` commit with red evidence in the PR, and
@@ -320,11 +355,14 @@ The engineer turns these into Gherkin at build time.
   PR `ai:disputed` if any is rejected.
 - **AC8** `/run` on a PR stops at the next gate and says which gate and what the owner should do.
 - **AC9** After two fix rounds with blocking findings still open, the PR gets `ai:stuck`.
+- **AC9j** `uv run harness-step <step> <pr>` runs the step with `HARNESS_ROLE` set for its role,
+  posts one run record with the token fields from the result message, and exits non-zero without
+  posting if the run produced no result message.
 - **AC9a** `/approve-spec`, `/approve-design`, `/uphold`, `/dismiss` and `/allow-test-change` from
-  anyone other than `rsoman` change nothing, and the next step says it ignored them.
+  anyone other than `HARNESS_OWNER` change nothing, and the next step says it ignored them.
 - **AC9b** `/uphold` or `/dismiss` with an id that is not an open finding on the PR changes nothing
   and replies with the open ids.
-- **AC9c** `/run` on a closed or merged PR, or on an issue labelled `ai:needs-ravi`, runs nothing and
+- **AC9c** `/run` on a closed or merged PR, or on an issue labelled `ai:needs-human`, runs nothing and
   says why. `/run` on an issue with no PR runs `/spec`, or `/bug` if the issue is labelled `bug`.
 
 ### Bugs (v1)
@@ -375,6 +413,12 @@ Positive:
   escaped_defects `1`.
 - **AC21** Run records `role=engineer turns=20 duration_s=300` and `role=lead-engineer turns=10
   duration_s=1500` give ai_runs `2`, turns_eng `20`, turns_lead `10`, ai_duration_min `30.0`.
+- **AC21a** Run records with token fields fill the per-role and per-step token columns,
+  `cache_read_share` and `est_usd_total`.
+- **AC21b** On a PR with `/review` round 1 and 2, one `/fix` and one run that ended `stuck`, only
+  the round 2 review, the fix and the stuck run count towards `tokens_rework` and `est_usd_rework`.
+- **AC21c** A run record without token fields (older format) still counts for runs, turns and
+  duration, and leaves the token columns empty rather than zero.
 - **AC22** Every check run on the PR's first commit succeeded, skipped or was neutral:
   ci_first_pass `true`.
 - **AC23** Three commits before the first review summary and two after: rework_commits `2`.
@@ -409,14 +453,14 @@ Edge:
 
 ### Automation (v1.1, checked live on `main` with throwaway issues)
 
-- **AC39** The `ready` label from `rsoman` runs `/spec`; from anyone else, or with
+- **AC39** The `ready` label from `HARNESS_OWNER` runs `/spec`; from anyone else, or with
   `HARNESS_ENABLED` off, nothing runs.
 - **AC40** For a spec that changes screens, `/approve-spec` runs nothing more and the PR waits for
-  `/approve-design`. Otherwise `/approve-spec` (or `/approve-design`) from `rsoman` runs tests, test review, triage, implement, review, QA and
+  `/approve-design`. Otherwise `/approve-spec` (or `/approve-design`) from `HARNESS_OWNER` runs tests, test review, triage, implement, review, QA and
   triage as separate jobs.
 - **AC41** Two features started together run one after the other.
 - **AC42** `review.yml` does not review PRs labelled `owner:ai`.
-- **AC43** Every job leaves a run record. The first three live features also record by hand how much
+- **AC43** Every job leaves a run record with token fields. The first three live features also record by hand how much
   of the 5-hour subscription window they used.
 
 ### Design (v1.1)
