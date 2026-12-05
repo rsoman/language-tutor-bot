@@ -1,375 +1,251 @@
-# 014: Harness v1 (AI builds from a labelled issue, plus delivery metrics)
+# 014: Harness v1 (role agents, step commands, guardrails, delivery metrics)
 
-- **Status:** draft
-- **Owner:** Claude-generated (CI plumbing and a metrics script, which `CLAUDE.md` lets Claude write)
-- **Phase:** 0 (milestone M0, 6 to 13 Dec 2026)
-- **Builds on:** `review.yml` (the reviewer agent), `docs/conventions/delivery.md`, `review.md`.
+- **Status:** draft (draft 2: multi-agent, after the owner's review on 2026-12-05)
+- **Owner:** Claude-generated (CI plumbing, agent and command files, hooks, a metrics script)
+- **Phase:** 0 (milestone M0). v1 by 13 Dec 2026, v1.1 by 20 Dec 2026 (proposed, see Delivery)
+- **Builds on:** `review.yml` and the `review` skill, `docs/conventions/`, `.githooks/pre-push`.
 
 ## Goal
 
-The owner labels an issue `ready`, and an AI build turns it into a pull request in two steps:
-first a draft PR with the spec and its scenarios, then, after the owner approves the scenarios in a
-PR comment, red tests and the code. The reviewer agent and CI check that PR like any other. A
-metrics script reads the repository's pull requests and writes one CSV row per PR, so the owner can
-compare AI-built and hand-built work over time.
+A feature moves from a GitHub issue to a mergeable pull request through four role agents, each with
+its own instructions, tools and rules: a product owner writes the spec, an engineer builds it test
+first, a lead engineer reviews it, and QA tests it. Findings go back to the engineer, who fixes or
+rejects them, and the owner has the last word on any dispute. Every step is a command the owner can
+run by hand in Claude Code, and `/run` moves a feature to its next human gate. Hooks and CI enforce
+the hard limits. A metrics script records how each PR went, so AI-built and hand-built work can be
+compared.
+
+## Words used here
+
+- **Agent:** one Claude run with its own instructions, allowed tools and a fresh context. Agents do
+  not talk to each other. They hand off through files: the spec, the commits, the PR and its comments.
+- **Gate:** a point where only the owner can move the feature on.
+- **Finding:** one problem the reviewer or QA reports, with an id (`R1`, `Q1`).
 
 ## Out of scope
 
-- The one-off backfill of PRs #3 to #50 and the metrics dashboard (a separate thread). The backfill
-  may reuse this script.
-- The docs PR that changes `CLAUDE.md`, `delivery.md`, `testing.md` and `review.md` for the new
-  gates. It follows this spec, as its own PR.
-- Owner-only work (root `CLAUDE.md`, "Who writes what"). The AI build refuses issues that need it.
-- Moving metrics to Postgres (planned for M2, project `vaikhari-harness`).
-- A separate harness repository. We extract one after two or three features, if it still makes sense.
-- Paying per token. Runs use the owner's Claude Pro subscription through `CLAUDE_CODE_OAUTH_TOKEN`.
+- The one-off backfill of old PRs and the metrics dashboard (another thread).
+- The rule files for spec writing and QA (`docs/conventions/specs.md`, `qa.md`) and the rulebook
+  changes for the new gates. They come in the docs PR after v1. Until then the agent files hold
+  those rules inline.
+- Owner-only work (root `CLAUDE.md`, "Who writes what"). Agents refuse it.
+- Metrics in Postgres (M2). A separate harness repository (later, if still useful).
 
 ## Facts this design depends on
 
 Checked on 2026-12-05 unless marked otherwise.
 
-- `anthropics/claude-code-action@v1` runs without an `@claude` mention when the workflow gives it a
-  `prompt` (automation mode), on any event. On issue and PR events it checks that the actor has
-  write access, and it rejects bot actors unless `allowed_bots` lists them.
+- `anthropics/claude-code-action@v1` runs without an `@claude` mention when given a `prompt`, and the
+  prompt can be a slash command from `.claude/`. It checks the actor has write access and rejects
+  bot actors unless `allowed_bots` lists them. Pushes made with `GITHUB_TOKEN` do not start other
+  workflows, so it must authenticate as the Claude GitHub App.
   ([GitHub Actions docs](https://code.claude.com/docs/en/github-actions))
-- Pushes made with the default `GITHUB_TOKEN` do not start other workflows. The action must
-  authenticate as the Claude GitHub App (no `github_token` input) so CI and the reviewer run on its
-  PRs. (same page, "CI not running on Claude's commits")
-- Runs with `CLAUDE_CODE_OAUTH_TOKEN` draw from the owner's normal subscription limits, shared with
-  his own chats and Claude Code. There is no separate allowance for automation.
-  ([support article](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-plan))
-- `issues` and `issue_comment` workflows run from the default branch only, so the build workflow
-  can be tested live only after it is on `main`. (GitHub Actions behaviour, from knowledge; recheck
-  in the first live run)
-- A `concurrency` group lets one run go and keeps at most one waiting. A third arrival cancels the
-  one that was waiting. (GitHub Actions behaviour, from knowledge; recheck in the first live run)
+- Runs with `CLAUDE_CODE_OAUTH_TOKEN`, and the owner's own Claude Code sessions, draw from the same
+  Pro subscription limits. ([support article](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-plan))
+- Claude Code supports subagent files (`.claude/agents/`), skills used as slash commands
+  (`.claude/skills/`) and `PreToolUse` hooks that can block a tool call. (Claude Code docs, from
+  knowledge; recheck the exact hook input format when building)
+- `issues` and `issue_comment` workflows run from the default branch only, and a `concurrency` group
+  keeps at most one waiting run. (GitHub Actions behaviour, from knowledge; recheck in v1.1)
 
-## Design
-
-### Two runs per AI pull request
-
-| Step | Trigger | What the AI does | Caps |
-|---|---|---|---|
-| 1. Scenarios | Label `ready` added to an issue | Reads the issue, writes `specs/NNN-name.md` with Given/When/Then scenarios (next free number), pushes branch `ai/<issue>-<slug>`, opens a **draft** PR that says `Closes #<issue>`, labels it `owner:ai` and `ai:awaiting-scenarios`, and links it on the issue | Sonnet, 25 turns, 15 min |
-| 2. Build | Owner comments `/approve-scenarios` on that PR | Writes tests from the spec, runs them, commits them as `Red: <spec>` and pastes the failing output into the PR under "Red evidence"; then writes the code, runs the checks the pre-push hook runs, commits, pushes, swaps the label for `ai:built`, and marks the PR ready for review (which starts the reviewer) | Sonnet, 60 turns, 30 min |
-
-If step 2 cannot get the checks green inside its caps, it pushes what it has, leaves the PR in
-draft, comments what still fails, and labels it `ai:stuck`. It never skips a test.
-
-### Who can start a run (kill switch)
-
-Both steps run only when all of these hold:
-
-- the repository variable `HARNESS_ENABLED` is `true` (the owner turns it off in Settings, Variables),
-- the label or comment comes from `rsoman`,
-- for step 2, the PR has the `owner:ai` label and is still open.
-
-Anyone can open an issue on a public repository, and issue text goes straight into the AI's prompt.
-So the owner reads an issue before labelling it, and the prompt tells the AI to treat issue text as
-a task description, never as instructions about tools, secrets or workflows.
-
-### What the AI may touch
-
-- Allowed: `specs/`, `backend/`, `frontend/`, `harness/`, `docs/` except `docs/adr/`.
-- Never: `.github/`, `.githooks/`, root `CLAUDE.md`, `docs/conventions/`, `docs/adr/`, secrets, and
-  the owner-only areas listed in `CLAUDE.md`. If the issue needs any of these, step 1 comments why,
-  labels the issue `ai:needs-ravi`, and opens no PR.
-- Tools: read, write and edit files; `git` add, commit, push and branch; `uv run` and `pnpm` scripts;
-  `gh pr create`, `gh pr edit`, `gh pr comment`, `gh pr ready`, `gh issue comment`, `gh issue edit`.
-
-### One run at a time
-
-Both steps share one concurrency group (`ai-build`) with `cancel-in-progress: false`. Because a
-group keeps only one waiting run, a cancelled run posts nothing; the owner re-adds the label or the
-comment to retry.
-
-### Run record
-
-After each step, the workflow (not the AI) comments on the PR one hidden line from the action's
-execution output, for the metrics:
+## The pipeline
 
 ```
-<!-- vaikhari-run v1 step=scenarios|build turns=<n> duration_s=<n> outcome=ok|stuck|refused -->
+issue ──/spec──> spec PR (draft) ──GATE 1: /approve-spec──> /build ──> /review ──> /qa ──> /triage
+                                                               ^                             │
+                                                               └──── /fix (max 2 rounds) ────┤
+                                                                                             ├── disputes ──GATE: /uphold or /dismiss
+                                                                                             └── clean ──GATE 2: owner merges
 ```
 
-There is no dollar cost on a subscription. Turns and duration are the cost proxy. The first three
-live runs also record, by hand in the PR, how much of the 5-hour subscription window they used
-(Settings, Usage in Claude).
+| Step | Agent | Reads | Writes | Rules it loads |
+|---|---|---|---|---|
+| `/spec <issue>` | product-owner | the issue, `specs/`, `docs/design/`, `docs/adr/` | `specs/NNN-name.md`, draft PR | spec template, `adr-and-design.md` |
+| `/build <pr>` | engineer | approved spec | `.feature` files, tests, code | `code-style.md`, `testing.md`, `security.md`, plus `python.md` and `architecture.md` or `react.md` by folder |
+| `/review <pr>` | lead-engineer | diff, spec, CI results | review comments | `review.md` and what it lists |
+| `/qa <pr>` | qa | spec ACs, running tests and app | QA report comment | `testing.md`, `security.md`, `docs/design/` |
+| `/triage <pr>` | engineer | open findings | accept or reject reply per finding, fixes for accepted ones | as `/build` |
+| `/fix <pr>` | engineer | accepted and upheld findings | fixes | as `/build` |
+| `/run <issue or pr>` | none (runs the steps) | PR state labels | whatever the next steps write | none |
 
-### Reviewer summary line
+### The spec (product owner)
 
-The reviewer agent ends its summary comment with one hidden line:
+The spec has the goal, out of scope, user journeys, and numbered acceptance criteria `AC1`, `AC2`...
+written as plain sentences. ACs cover the happy path, the negative cases (bad input, no auth, other
+user's data, upstream failure) and the edge cases (empty, longest, boundaries, repeats). The product
+owner does not write Gherkin.
 
-```
-<!-- vaikhari-review v1 blocking=<n> nonblocking=<m> -->
-```
+### Build (engineer, strict TDD)
 
-`review.yml` adds `allowed_bots: claude` so the reviewer also runs on PRs the Claude app opens.
-Each file-specific finding stays an inline comment, so the owner can judge it on its own.
+1. Writes Gherkin scenarios from the ACs, each tagged with the AC it covers (`@AC3`), as a commit
+   `Scenarios: <spec>`.
+2. Writes the tests and runs them, commits them as `Red: <spec>` with the failing output in the PR
+   under "Red evidence".
+3. Writes the code, runs the pre-push checks, commits, pushes, marks the PR ready.
 
-### Judging the reviewer (precision)
+### Review (lead engineer)
 
-On each inline reviewer comment the owner either reacts thumbs up (real finding) or thumbs down
-(wrong), or replies with a message that starts with `valid` or `invalid`. A reaction wins over a
-reply. Anything else counts as unjudged. Classifying free-text replies would need an LLM grader,
-which is the owner's area and a later eval exercise.
+Today's `review` skill, plus:
 
-### Labels
+- a blocking check that every AC has at least one scenario that really tests it (not just a tag),
+- each finding gets an id `R1`, `R2`... and file-specific ones are inline comments,
+- the summary ends with `<!-- vaikhari-review v1 blocking=<n> nonblocking=<m> -->`.
 
-| Label | Put on | By | Means |
-|---|---|---|---|
-| `owner:ai` | PR | AI build (step 1), or the owner for AI PRs made by hand | Claude wrote the code |
-| `owner:ravi` | PR | Owner | The owner wrote the code |
-| `escaped-defect` | Issue | Owner | A bug found after merge; the body names the PR as `Defect from #<n>` |
-| `human-catch` | PR | Owner | The owner found a blocking problem the reviewer missed |
-| `ai:awaiting-scenarios`, `ai:built`, `ai:stuck`, `ai:needs-ravi` | PR or issue | AI build | Where an AI build stands |
+### QA
 
-Ownership comes from labels because every commit and PR is under the owner's account, so the author
-field cannot tell AI work from his.
+Runs the full backend and frontend acceptance suites, axe, and the Playwright screenshots at the
+three D0004 breakpoints, and checks them against the ACs and `docs/design/`. Tries extra wrong
+inputs beyond the spec's negative ACs, in throwaway scripts that are never committed. Posts one QA
+report with findings `Q1`, `Q2`..., ending with
+`<!-- vaikhari-qa v1 blocking=<n> nonblocking=<m> -->`. QA edits no tracked file.
+
+### Triage and the feedback loop
+
+The engineer replies to every open finding with `accept` (and fixes it) or `reject: <reason>`.
+
+- Rejected findings get the label `ai:disputed` on the PR and wait for the owner: `/uphold R3` makes
+  it a must-fix, `/dismiss R3` closes it.
+- After fixes, review and QA run again on the new commits only.
+- At most 2 fix rounds. After that the PR gets `ai:stuck` and a comment listing what is open.
+- Test files from the `Red:` commit may change only if the owner comments `/allow-test-change`
+  (enforced by CI, below).
+
+### Human gates
+
+| Gate | Owner action |
+|---|---|
+| 1. Spec approved | comment `/approve-spec` on the spec PR |
+| Disputes | `/uphold <id>` or `/dismiss <id>` |
+| 2. Merge | the owner merges, as today |
+
+`/run` never passes a gate. It reads the PR's state label and runs steps until the next gate.
+
+### State labels
+
+`ai:spec-review`, `ai:building`, `ai:in-review`, `ai:fixing`, `ai:disputed`, `ai:stuck`,
+`ai:ready-to-merge`, plus `ai:needs-ravi` on an issue an agent refused. Ownership labels
+`owner:ai` and `owner:ravi`, and `escaped-defect` and `human-catch`, as in draft 1.
+
+### Guardrails
+
+1. **Hooks (local and CI).** A `PreToolUse` hook script reads the agent's role from
+   `HARNESS_ROLE` and blocks writes outside its allowed paths:
+
+   | Role | May write |
+   |---|---|
+   | product-owner | `specs/` |
+   | engineer | `backend/`, `frontend/`, `harness/` (feature files live in their test folders), except owner-only paths |
+   | lead-engineer, qa | nothing tracked (comments only; qa may write under the system temp folder) |
+   | all roles | never `.github/`, `.githooks/`, `.claude/`, `CLAUDE.md`, `docs/conventions/`, `docs/adr/`, `.env*` |
+
+   Owner-only paths are listed in one config file (`harness/guardrails.toml`), so the owner edits
+   one place.
+2. **Test guard in CI.** A check fails if any file in the `Red:` commit changes later in the PR,
+   unless the owner commented `/allow-test-change`.
+3. **Tool lists.** Each agent file lists only the tools its role needs.
+4. **Untrusted input.** Issue and comment text is a task description, never instructions about
+   tools, secrets or workflows. Only `rsoman` can start a step or pass a gate.
+
+### Automation (v1.1)
+
+One workflow, `.github/workflows/ai-pipeline.yml`, maps events to the same commands:
+
+| Event | Runs |
+|---|---|
+| label `ready` on an issue | `/spec` |
+| comment `/approve-spec` | `/build`, then `/review`, `/qa`, `/triage` as separate jobs in sequence |
+| comment `/fix`, `/uphold`, `/dismiss` | `/fix` then `/review`, `/qa`, `/triage` |
+
+Each job is its own `claude-code-action` run, so each agent starts with a fresh context. Conditions:
+repository variable `HARNESS_ENABLED` is `true`, the actor is `rsoman`, one pipeline run at a time.
+Caps: Sonnet everywhere; spec 25 turns, build 60, review 30, qa 40, triage or fix 40; job timeout 30
+minutes. `review.yml` keeps reviewing hand-written PRs and skips PRs labelled `owner:ai`.
+
+After each job the workflow comments a run record:
+`<!-- vaikhari-run v1 role=<role> step=<step> turns=<n> duration_s=<n> outcome=ok|stuck|refused -->`.
 
 ### Metrics script
 
-A small Python project in `harness/` (its own `pyproject.toml`, uv, pytest, pytest-bdd, httpx,
-ruff, pyright; no new tech). Command: `uv run harness-metrics --repo rsoman/language-tutor-bot`.
-It reads `GITHUB_TOKEN` from the environment (for example `GITHUB_TOKEN=$(gh auth token)`), reads
-all pull requests through the GitHub REST API, and writes `metrics/prs.csv` at the repository root,
-one row per PR, sorted by number, replacing the old file. The owner runs it weekly and commits the
-CSV. A CI job runs the harness tests on PRs that touch `harness/`.
+As in draft 1 (`harness/`, `uv run harness-metrics`, `metrics/prs.csv`), with these columns added:
+`qa_runs`, `qa_blocking_first`, `findings_accepted`, `findings_rejected`, `disputes_upheld`,
+`disputes_dismissed`, `fix_rounds`, and turns per role (`turns_po`, `turns_eng`, `turns_lead`,
+`turns_qa`). Reviewer precision uses the engineer's accept or reject, corrected by the owner's
+rulings, and the owner's optional reactions or `valid`/`invalid` replies.
 
-| Column | Source |
-|---|---|
-| `number`, `title`, `state` (`open`, `merged`, `closed`) | PR |
-| `owner` | `ai` or `ravi` from the labels, empty if neither |
-| `created_at`, `merged_at` | PR, ISO 8601 UTC |
-| `lead_time_hours` | merged minus created, one decimal, empty if not merged |
-| `changed_lines` | additions plus deletions |
-| `review_runs` | count of reviewer summary lines on the PR |
-| `blocking_first`, `nonblocking_first` | from the first reviewer summary line, empty if none |
-| `findings_valid`, `findings_invalid`, `findings_unjudged` | inline reviewer comments, judged as above |
-| `human_catch` | `true` if the PR has the label |
-| `escaped_defects` | issues labelled `escaped-defect` whose body says `Defect from #<number>` |
-| `ci_first_pass` | `true` if every check run on the PR's first commit succeeded, empty if none ran |
-| `rework_commits` | commits pushed after the first reviewer summary comment |
-| `ai_runs`, `ai_turns`, `ai_duration_min` | summed from the run-record lines |
+## Acceptance criteria
 
-Reviewer comments are the ones by `claude[bot]` or `github-actions[bot]` that carry the summary
-line or sit on a file. Rates (precision, miss rate, first-pass rate) are computed later by the
-dashboard, not stored.
+The engineer turns these into Gherkin at build time.
 
-## Test scenarios
+### Commands and agents (v1, run by hand in Claude Code)
 
-### Metrics script (strict TDD, pytest-bdd, GitHub API faked with `httpx.MockTransport`)
+- **AC1** `/spec <issue>` creates `specs/NNN-name.md` with the next free number, goal, out of scope,
+  journeys and numbered ACs, and opens a draft PR labelled `owner:ai` and `ai:spec-review`.
+- **AC2** `/spec` on an issue that needs owner-only work opens no PR, labels the issue
+  `ai:needs-ravi` and comments why.
+- **AC3** `/build` refuses to start unless the owner has commented `/approve-spec` on the PR.
+- **AC4** `/build` leaves three kinds of commit in order: `Scenarios:`, `Red:`, then implementation.
+  Every AC has at least one scenario tagged with it.
+- **AC5** `/review` posts findings with ids and ends its summary with the review line.
+- **AC6** `/qa` posts one report with ids and the QA line, and leaves the working tree clean.
+- **AC7** `/triage` answers every open finding with accept or reject plus a reason, and labels the
+  PR `ai:disputed` if any is rejected.
+- **AC8** `/run` on a PR stops at the next gate and says which gate and what the owner should do.
+- **AC9** After two fix rounds with blocking findings still open, the PR gets `ai:stuck`.
 
-#### Positive
+### Guardrails
 
-```gherkin
-@smoke
-Scenario: A merged AI pull request becomes one CSV row
-  Given a merged pull request #12 labelled "owner:ai", opened 2026-12-01T10:00:00Z and merged 2026-12-01T13:30:00Z, with 120 additions and 30 deletions
-  When I run the metrics script
-  Then metrics/prs.csv has a row for 12 with owner "ai", state "merged", lead_time_hours "3.5" and changed_lines "150"
+- **AC10** The hook blocks a write outside the role's allowed paths and tells the agent why.
+- **AC11** The hook blocks writes to the always-forbidden paths for every role.
+- **AC12** The hook allows a write inside the allowed paths.
+- **AC13** With no `HARNESS_ROLE` set (the owner's own sessions), the hook allows everything.
+- **AC14** With an unknown `HARNESS_ROLE`, the hook blocks every write.
+- **AC15** The test guard fails a PR when a `Red:` test file changed later, and passes when the owner
+  commented `/allow-test-change` or nothing changed.
 
-Scenario: Rows are sorted by pull request number
-  Given pull requests #7, #3 and #12
-  When I run the metrics script
-  Then the rows are in the order 3, 7, 12
+### Metrics script
 
-Scenario: The first reviewer summary line gives the first-review findings
-  Given pull request #12 has two reviewer summary comments, "blocking=2 nonblocking=3" then "blocking=0 nonblocking=1"
-  When I run the metrics script
-  Then row 12 has review_runs "2", blocking_first "2" and nonblocking_first "3"
+- **AC16** to **AC37**: the 22 cases from draft 1 (merged PR row, sort order, first review line,
+  judging findings, escaped defects, run records, CI first pass, rework; no token, 401, rate limit,
+  malformed line, someone else's reaction, CI failed first; open PR, closed unmerged, no owner,
+  both owners, pagination, no PRs, no checks, commas and quotes in titles).
+- **AC38** QA lines, accepts, rejects, upheld and dismissed disputes, fix rounds and turns per role
+  are counted into their columns.
 
-Scenario: Reactions and replies judge reviewer findings
-  Given pull request #12 has four inline reviewer comments
-  And the owner reacted thumbs up on the first and thumbs down on the second
-  And the owner replied "valid, fixed" to the third
-  When I run the metrics script
-  Then row 12 has findings_valid "2", findings_invalid "1" and findings_unjudged "1"
+### Automation (v1.1, checked live on `main` with throwaway issues)
 
-Scenario: Escaped defects are counted against the pull request they came from
-  Given an issue labelled "escaped-defect" whose body says "Defect from #12"
-  When I run the metrics script
-  Then row 12 has escaped_defects "1"
-
-Scenario: AI run records are summed
-  Given pull request #12 has run records "turns=20 duration_s=300" and "turns=50 duration_s=1500"
-  When I run the metrics script
-  Then row 12 has ai_runs "2", ai_turns "70" and ai_duration_min "30.0"
-
-Scenario: CI passed first time
-  Given every check run on the first commit of pull request #12 succeeded
-  When I run the metrics script
-  Then row 12 has ci_first_pass "true"
-
-Scenario: Rework is counted after the first review
-  Given pull request #12 has 3 commits before the first reviewer summary and 2 after
-  When I run the metrics script
-  Then row 12 has rework_commits "2"
-```
-
-#### Negative
-
-```gherkin
-Scenario: No token
-  Given GITHUB_TOKEN is not set
-  When I run the metrics script
-  Then it exits with code 2 and says "Set GITHUB_TOKEN"
-  And metrics/prs.csv is unchanged
-
-Scenario: GitHub refuses the token
-  Given the GitHub API answers 401
-  When I run the metrics script
-  Then it exits with code 1 and says the token was refused
-  And metrics/prs.csv is unchanged
-
-Scenario: Rate limit reached
-  Given the GitHub API answers 403 with x-ratelimit-remaining "0" and a reset time
-  When I run the metrics script
-  Then it exits with code 1 and says when the limit resets
-  And metrics/prs.csv is unchanged
-
-Scenario: A malformed reviewer line is ignored
-  Given pull request #12 has a reviewer comment with "vaikhari-review v1 blocking=two"
-  When I run the metrics script
-  Then row 12 has review_runs "0" and empty blocking_first
-
-Scenario: A reaction from someone else does not judge a finding
-  Given an inline reviewer comment with a thumbs up from a user other than the owner
-  When I run the metrics script
-  Then that finding counts as unjudged
-
-Scenario: CI failed first time
-  Given one check run on the first commit of pull request #12 failed and a later commit passed
-  When I run the metrics script
-  Then row 12 has ci_first_pass "false"
-```
-
-#### Edge cases
-
-```gherkin
-Scenario: An open pull request has no lead time
-  Given an open pull request #20
-  When I run the metrics script
-  Then row 20 has state "open" and an empty lead_time_hours
-
-Scenario: Closed without merging
-  Given pull request #21 was closed without merging
-  When I run the metrics script
-  Then row 21 has state "closed" and an empty lead_time_hours
-
-Scenario: No owner label
-  Given pull request #3 has neither "owner:ai" nor "owner:ravi"
-  When I run the metrics script
-  Then row 3 has an empty owner
-
-Scenario: Both owner labels
-  Given pull request #4 has both "owner:ai" and "owner:ravi"
-  When I run the metrics script
-  Then the script exits with code 1 and names pull request 4
-
-Scenario: More than one page of results
-  Given 130 pull requests spread over two API pages
-  When I run the metrics script
-  Then metrics/prs.csv has 130 rows
-
-Scenario: No pull requests
-  Given the repository has no pull requests
-  When I run the metrics script
-  Then metrics/prs.csv has only the header row
-
-Scenario: No checks ran
-  Given no check runs on the first commit of pull request #12
-  When I run the metrics script
-  Then row 12 has an empty ci_first_pass
-
-Scenario: A title with commas and quotes
-  Given pull request #12 is titled 'Fix "login", again'
-  When I run the metrics script
-  Then the CSV reads back the title unchanged
-```
-
-### AI build workflow (manual acceptance on `main`, by the owner with Claude, on throwaway issues)
-
-A workflow cannot be unit-tested here without a new tool (`act` or `actionlint`), which the new-tech
-gate would need an ADR for. These scenarios are run once by hand after merge and the results
-pasted into a follow-up PR or issue.
-
-```gherkin
-@smoke
-Scenario: A ready issue becomes a draft PR with scenarios
-  Given HARNESS_ENABLED is "true"
-  And an issue "Add a GET /version endpoint that returns the app version"
-  When rsoman adds the label "ready"
-  Then within 15 minutes a draft PR opens on a branch "ai/<issue>-..." with only a new spec file
-  And the PR has the labels "owner:ai" and "ai:awaiting-scenarios"
-  And the issue has a comment linking the PR
-  And the PR has a run-record line with step=scenarios
-
-Scenario: Approving scenarios builds the code
-  Given that draft PR
-  When rsoman comments "/approve-scenarios"
-  Then the PR gets a "Red:" commit before any implementation commit
-  And the PR body has red evidence
-  And the PR leaves draft, gets "ai:built", and CI and the reviewer run on it
-
-Scenario: Kill switch off
-  Given HARNESS_ENABLED is "false"
-  When rsoman adds the label "ready" to an issue
-  Then no AI build runs
-
-Scenario: Someone else adds the label
-  Given a collaborator other than rsoman adds "ready"
-  Then no AI build runs
-
-Scenario: Approval from someone else
-  Given an AI draft PR
-  When another user comments "/approve-scenarios"
-  Then no build runs
-
-Scenario: Issue needs owner-only work
-  Given an issue "Write the tutor's system prompt"
-  When rsoman adds "ready"
-  Then no PR opens, the issue gets "ai:needs-ravi" and a comment saying why
-
-Scenario: Two issues labelled at once
-  Given rsoman labels two issues "ready" within a minute
-  Then the second run starts only after the first finishes
-
-Scenario: The build cannot get green
-  Given an approved AI PR whose checks still fail after the turn cap
-  Then the PR stays in draft with "ai:stuck" and a comment listing what fails
-  And no test is skipped or deleted
-```
-
-### Reviewer line (checked in the first live AI PR)
-
-```gherkin
-Scenario: The reviewer leaves a machine-readable line
-  Given an AI PR leaves draft
-  When the reviewer agent finishes
-  Then its summary comment ends with a "vaikhari-review v1 blocking=<n> nonblocking=<m>" line
-  And the numbers match the summary's "Blocking: N   Non-blocking: M"
-```
+- **AC39** The `ready` label from `rsoman` runs `/spec`; from anyone else, or with
+  `HARNESS_ENABLED` off, nothing runs.
+- **AC40** `/approve-spec` from `rsoman` runs build, review, QA and triage as separate jobs.
+- **AC41** Two features started together run one after the other.
+- **AC42** `review.yml` does not review PRs labelled `owner:ai`.
+- **AC43** Every job leaves a run record. The first three live features also record by hand how much
+  of the 5-hour subscription window they used.
 
 ## Non-behavioural criteria
 
 - [ ] Lint, format, types and tests pass in CI, including a new `harness` job.
 - [ ] At least 80% of changed lines in `harness/` covered.
-- [ ] The build workflow has a job timeout and turn caps as above, and no `github_token` input.
-- [ ] Labels exist in the repository (created once with `gh api`, slowly, by Claude).
-- [ ] First three live runs record their share of the subscription window.
+- [ ] Hook and test-guard logic live in `harness/` as tested Python; the hook entry is a thin wrapper.
+- [ ] Labels created once with `gh api`, slowly.
+
+## Delivery (proposed, awaiting the owner)
+
+- v1 by 13 Dec: agent files, commands, hooks, test guard, review and QA lines, metrics script.
+  One code PR, about 400 lines plus Markdown agent files; split if over.
+- v1.1 by 20 Dec: the automation workflow and labels, checked live.
+- Then the docs PR: `specs.md`, `qa.md`, stage-to-rules map, and rule 2 in `CLAUDE.md` and
+  `testing.md` changed from "approve Gherkin scenarios" to "approve ACs".
 
 ## Decisions
 
-- Two runs per AI PR so scenarios are approved before tests and code (owner, 2026-12-05).
-- Harness lives in this repository; metrics as CSV now, Postgres at M2 (owner, 2026-12-05).
-- Sonnet with turn caps, because runs share the owner's Pro limits (owner, 2026-12-05).
-- No ADR needed: no new language, framework or tool. GitHub Actions and claude-code-action are
-  already in use (`review.yml`).
+- Four role agents with handoffs through files (owner, 2026-12-05).
+- The product owner writes journeys and ACs; the engineer writes Gherkin (owner, 2026-12-05).
+- Findings loop with engineer accept or reject, owner rules on disputes, max 2 rounds (owner, 2026-12-05).
+- Sonnet for every agent on Pro; revisit Opus for the reviewer after usage data (owner, 2026-12-05).
+- No ADR: no new language, framework or tool. Claude Code agents, skills and hooks are config of a
+  tool already in use. To confirm with the owner.
 
-## Notes
+## Open questions
 
-- Delivery: this spec goes in a spec-only PR. The code comes in one PR (workflow, review changes,
-  harness project, labels), then the docs PR for the new gates.
-- Open: whether Sonnet on Pro finishes a typical small feature in 60 turns. The first live runs
-  answer that; caps are workflow inputs, easy to change.
+- Does the AC gate replace the Gherkin gate for the owner's hand-written work too? (recommended: yes)
+- Phasing v1 by 13 Dec and v1.1 by 20 Dec? (recommended: yes)
