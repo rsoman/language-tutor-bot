@@ -8,7 +8,7 @@
 
 ## Goal
 
-A feature moves from a GitHub issue to a mergeable pull request through four role agents, each with
+A feature moves from a GitHub issue to a mergeable pull request through five role agents (the designer only for screen changes), each with
 its own instructions, tools and rules: a product owner writes the spec, an engineer builds it test
 first, a lead engineer reviews it, and QA tests it. Findings go back to the engineer, who fixes or
 rejects them, and the owner has the last word on any dispute. Every step is a command the owner can
@@ -26,9 +26,9 @@ compared.
 ## Out of scope
 
 - The one-off backfill of old PRs and the metrics dashboard (another thread).
-- The rule files for spec writing and QA (`docs/conventions/specs.md`, `qa.md`) and the rulebook
-  changes for the new gates. They come in the docs PR after v1. Until then the agent files hold
-  those rules inline.
+- The rule files for spec writing and QA (`docs/conventions/specs.md`, `qa.md`) and the spec
+  template update. They come in a docs PR after v1. Until then the agent files hold those rules
+  inline. (The rule 2 change itself is in this PR.)
 - Owner-only work (root `CLAUDE.md`, "Who writes what"). Agents refuse it.
 - Metrics in Postgres (M2). A separate harness repository (later, if still useful).
 
@@ -43,11 +43,17 @@ Checked on 2026-12-05 unless marked otherwise.
   ([GitHub Actions docs](https://code.claude.com/docs/en/github-actions))
 - Runs with `CLAUDE_CODE_OAUTH_TOKEN`, and the owner's own Claude Code sessions, draw from the same
   Pro subscription limits. ([support article](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-plan))
-- Claude Code supports subagent files (`.claude/agents/`), skills used as slash commands
-  (`.claude/skills/`) and `PreToolUse` hooks that can block a tool call. (Claude Code docs, from
-  knowledge; recheck the exact hook input format when building)
-- `issues` and `issue_comment` workflows run from the default branch only, and a `concurrency` group
-  keeps at most one waiting run. (GitHub Actions behaviour, from knowledge; recheck in v1.1)
+- Claude Code supports subagent files (`.claude/agents/`) and skills used as slash commands
+  (`.claude/skills/`). A `PreToolUse` hook gets JSON on stdin with `tool_name` and `tool_input`
+  (`tool_input.file_path` for file tools) and blocks the call by exiting with code 2, its stderr
+  becoming the reason the agent sees. Exit code 1 does not block, so the hook must exit 2 on any
+  internal error too. ([hooks reference](https://code.claude.com/docs/en/hooks))
+- By default a `concurrency` group keeps one pending run and a new arrival cancels it. With
+  `queue: max`, up to 100 runs wait and run first in, first out; it cannot be combined with
+  `cancel-in-progress: true`.
+  ([concurrency docs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency))
+- `issues` and `issue_comment` workflows run from the default branch only. (GitHub Actions
+  behaviour, from knowledge; recheck in the first live run of v1.1)
 
 ## The pipeline
 
@@ -71,8 +77,8 @@ Two reviews by the lead engineer: one of the scenarios and tests against the ACs
 | `/implement <pr>` | engineer | spec, frozen tests | code | as `/tests` |
 | `/review <pr>` | lead-engineer | diff, spec, CI results | review comments | `review.md` and what it lists |
 | `/qa <pr>` | qa | spec ACs, running tests and app | QA report comment | `testing.md`, `security.md`, `docs/design/` |
-| `/triage <pr>` | engineer | open findings | accept or reject reply per finding, fixes for accepted ones | as `/build` |
-| `/fix <pr>` | engineer | accepted and upheld findings | fixes | as `/build` |
+| `/triage <pr>` | engineer | open findings | accept or reject reply per finding, fixes for accepted ones | as `/tests` |
+| `/fix <pr>` | engineer | accepted and upheld findings | fixes | as `/tests` |
 | `/run <issue or pr>` | none (runs the steps) | PR state labels | whatever the next steps write | none |
 
 ### The spec (product owner)
@@ -169,8 +175,19 @@ thread) with the artifacts tools and a signed-in browser, never in the CI workfl
 ### State labels
 
 `ai:spec-review`, `ai:building`, `ai:in-review`, `ai:fixing`, `ai:disputed`, `ai:stuck`,
-`ai:ready-to-merge`, plus `ai:needs-ravi` on an issue an agent refused. Ownership labels
-`owner:ai` and `owner:ravi`, and `escaped-defect` and `human-catch`, as in draft 1.
+`ai:ready-to-merge`, plus `ai:needs-ravi` on an issue an agent refused.
+
+### Ownership and quality labels
+
+| Label | Put on | By | Means |
+|---|---|---|---|
+| `owner:ai` | PR | `/spec`, or the owner for AI PRs made by hand | Claude wrote the code |
+| `owner:ravi` | PR | Owner | The owner wrote the code |
+| `escaped-defect` | Issue | Owner | A bug found after merge; the body says `Defect from #<n>` |
+| `human-catch` | PR | Owner | The owner found a blocking problem the reviewer and QA missed |
+
+Ownership comes from labels because every commit and PR is under the owner's account, so the
+author field cannot tell AI work from his.
 
 ### Guardrails
 
@@ -180,12 +197,16 @@ thread) with the artifacts tools and a signed-in browser, never in the CI workfl
    | Role | May write |
    |---|---|
    | product-owner | `specs/` |
-   | engineer | `backend/`, `frontend/`, `harness/` (feature files live in their test folders), except owner-only paths |
+   | designer | nothing tracked (it edits the claude.ai canvas and the spec's design line only) |
+   | engineer | `backend/`, `frontend/` (feature files live in their test folders), except owner-only paths |
    | lead-engineer, qa | nothing tracked (comments only; qa may write under the system temp folder) |
-   | all roles | never `.github/`, `.githooks/`, `.claude/`, `CLAUDE.md`, `docs/conventions/`, `docs/adr/`, `.env*` |
+   | all roles | never `harness/`, `metrics/`, `.github/`, `.githooks/`, `.claude/`, `CLAUDE.md`, `docs/conventions/`, `docs/adr/`, `.env*` |
 
-   Owner-only paths are listed in one config file (`harness/guardrails.toml`), so the owner edits
-   one place.
+   No agent role may write `harness/`, which holds the hook, the test guard and the owner-only path
+   list (`harness/guardrails.toml`), so no agent can loosen its own limits. Harness changes are made
+   in ordinary sessions (no `HARNESS_ROLE`) and reviewed by the owner like any PR. The hook also
+   checks Bash commands for writes into forbidden paths (redirects, `mv`, `cp`, `rm`, `sed -i`,
+   `git checkout --`) on a best-effort basis; CI's test guard and the owner's review are the backstop.
 2. **Test guard in CI.** A check fails if a test or `.feature` file changes after the frozen `Red:`
    commit, unless the owner commented `/allow-test-change`.
 3. **Tool lists.** Each agent file lists only the tools its role needs.
@@ -203,7 +224,8 @@ One workflow, `.github/workflows/ai-pipeline.yml`, maps events to the same comma
 | comment `/fix`, `/uphold`, `/dismiss` | `/fix` then `/review`, `/qa`, `/triage` |
 
 Each job is its own `claude-code-action` run, so each agent starts with a fresh context. Conditions:
-repository variable `HARNESS_ENABLED` is `true`, the actor is `rsoman`, one pipeline run at a time.
+repository variable `HARNESS_ENABLED` is `true`, the actor is `rsoman`, one pipeline run at a time
+(`concurrency: { group: ai-pipeline, queue: max }`, so waiting runs queue instead of cancelling).
 Caps: Sonnet everywhere; spec 25 turns, tests 40, review-tests 20, implement 60, review 30, qa 40,
 triage or fix 40; job timeout 30 minutes. `review.yml` keeps reviewing hand-written PRs and skips PRs labelled `owner:ai`.
 
@@ -212,11 +234,40 @@ After each job the workflow comments a run record:
 
 ### Metrics script
 
-As in draft 1 (`harness/`, `uv run harness-metrics`, `metrics/prs.csv`), with these columns added:
-`test_review_blocking_first`, `qa_runs`, `qa_blocking_first`, `findings_accepted`, `findings_rejected`, `disputes_upheld`,
-`disputes_dismissed`, `fix_rounds`, and turns per role (`turns_po`, `turns_eng`, `turns_lead`,
-`turns_qa`). Reviewer precision uses the engineer's accept or reject, corrected by the owner's
-rulings, and the owner's optional reactions or `valid`/`invalid` replies.
+A small Python project in `harness/` (its own `pyproject.toml`; uv, pytest, pytest-bdd, httpx,
+ruff, pyright; no new tech). Command: `uv run harness-metrics --repo rsoman/language-tutor-bot`.
+It reads `GITHUB_TOKEN` from the environment (for example `GITHUB_TOKEN=$(gh auth token)`), reads all
+pull requests through the GitHub REST API, and writes `metrics/prs.csv` at the repository root, one
+row per PR, sorted by number, replacing the old file only when the whole run succeeds. The owner
+runs it weekly and commits the CSV. A CI job runs the harness tests on PRs that touch `harness/`.
+
+| Column | Source |
+|---|---|
+| `number`, `title`, `state` (`open`, `merged`, `closed`) | PR |
+| `owner` | `ai` or `ravi` from the labels, empty if neither |
+| `created_at`, `merged_at` | PR, ISO 8601 UTC |
+| `lead_time_hours` | merged minus created, one decimal, empty if not merged |
+| `changed_lines` | additions plus deletions |
+| `review_runs` | count of valid review summary lines on the PR |
+| `blocking_first`, `nonblocking_first` | from the first review summary line, empty if none |
+| `test_review_blocking_first` | from the first test-review summary line, empty if none |
+| `qa_runs`, `qa_blocking_first` | count of valid QA lines, and blocking from the first |
+| `findings_valid`, `findings_invalid`, `findings_unjudged` | reviewer and QA findings, judged as below |
+| `findings_accepted`, `findings_rejected` | the engineer's triage replies |
+| `disputes_upheld`, `disputes_dismissed` | the owner's `/uphold` and `/dismiss` comments |
+| `fix_rounds` | count of `/fix` steps in the run records |
+| `human_catch` | `true` if the PR has the label |
+| `escaped_defects` | issues labelled `escaped-defect` whose body says `Defect from #<number>` |
+| `ci_first_pass` | `true` if every check run on the PR's first commit succeeded, empty if none ran |
+| `rework_commits` | commits pushed after the first review summary comment |
+| `ai_runs`, `turns_po`, `turns_design`, `turns_eng`, `turns_lead`, `turns_qa`, `ai_duration_min` | summed from the run records |
+
+A finding counts as **valid** if the engineer accepted it or the owner upheld it, **invalid** if the
+owner dismissed it, and otherwise from the owner's thumbs up or down reaction, or a reply starting
+`valid` or `invalid` (a reaction wins over a reply; only the owner's count). Anything else is
+unjudged. Summary lines are recognised only when they come from `claude[bot]` or
+`github-actions[bot]`, or, for steps run by hand, from the owner's account. Rates (precision, miss
+rate, first-pass rate) are computed later by the dashboard, not stored.
 
 ## Acceptance criteria
 
@@ -242,16 +293,12 @@ The engineer turns these into Gherkin at build time.
   PR `ai:disputed` if any is rejected.
 - **AC8** `/run` on a PR stops at the next gate and says which gate and what the owner should do.
 - **AC9** After two fix rounds with blocking findings still open, the PR gets `ai:stuck`.
-
-### Design (v1.1)
-
-- **AC44** `/design` adds an artboard per screen state the ACs name, at three breakpoints, and writes
-  the canvas link and version id into the spec.
-- **AC45** `/design` on a spec with no screen changes does nothing and says so.
-- **AC46** `/design-check` posts `Q` findings for differences, citing the artboard and breakpoint,
-  and its QA summary line.
-- **AC47** The CI design checks fail a build with a hard-coded colour, horizontal overflow at any
-  breakpoint, or an AC-named element missing.
+- **AC9a** `/approve-spec`, `/approve-design`, `/uphold`, `/dismiss` and `/allow-test-change` from
+  anyone other than `rsoman` change nothing, and the next step says it ignored them.
+- **AC9b** `/uphold` or `/dismiss` with an id that is not an open finding on the PR changes nothing
+  and replies with the open ids.
+- **AC9c** `/run` on a closed or merged PR, or on an issue labelled `ai:needs-ravi`, runs nothing and
+  says why. `/run` on an issue with no PR runs `/spec`.
 
 ### Guardrails
 
@@ -260,17 +307,60 @@ The engineer turns these into Gherkin at build time.
 - **AC12** The hook allows a write inside the allowed paths.
 - **AC13** With no `HARNESS_ROLE` set (the owner's own sessions), the hook allows everything.
 - **AC14** With an unknown `HARNESS_ROLE`, the hook blocks every write.
+- **AC14a** With any `HARNESS_ROLE`, a write to `harness/` or `metrics/` is blocked.
+- **AC14b** If the hook cannot read its input or its config, it blocks (exit code 2) and says why.
 - **AC15** The test guard fails a PR when a `Red:` test file changed later, and passes when the owner
   commented `/allow-test-change` or nothing changed.
+- **AC15a** The test guard fails an `owner:ai` PR that has implementation commits but no `Red:`
+  commit, and says so.
 
 ### Metrics script
 
-- **AC16** to **AC37**: the 22 cases from draft 1 (merged PR row, sort order, first review line,
-  judging findings, escaped defects, run records, CI first pass, rework; no token, 401, rate limit,
-  malformed line, someone else's reaction, CI failed first; open PR, closed unmerged, no owner,
-  both owners, pagination, no PRs, no checks, commas and quotes in titles).
-- **AC38** QA lines, accepts, rejects, upheld and dismissed disputes, fix rounds and turns per role
-  are counted into their columns.
+Positive:
+
+- **AC16** A merged PR labelled `owner:ai`, opened 2026-12-01T10:00:00Z and merged
+  2026-12-01T13:30:00Z with 120 additions and 30 deletions, becomes one row with owner `ai`, state
+  `merged`, lead_time_hours `3.5` and changed_lines `150`.
+- **AC17** Rows are sorted by PR number (PRs 7, 3, 12 give rows 3, 7, 12).
+- **AC18** With two review summary lines, `blocking=2 nonblocking=3` then `blocking=0 nonblocking=1`,
+  the row has review_runs `2`, blocking_first `2`, nonblocking_first `3`.
+- **AC19** Findings are judged by the rule above: one accepted by the engineer, one dismissed by the
+  owner, one with the owner's thumbs up, one with no answer give findings_valid `2`,
+  findings_invalid `1`, findings_unjudged `1`.
+- **AC20** An issue labelled `escaped-defect` whose body says `Defect from #12` gives row 12
+  escaped_defects `1`.
+- **AC21** Run records `role=engineer turns=20 duration_s=300` and `role=lead-engineer turns=10
+  duration_s=1500` give ai_runs `2`, turns_eng `20`, turns_lead `10`, ai_duration_min `30.0`.
+- **AC22** Every check run on the PR's first commit succeeded: ci_first_pass `true`.
+- **AC23** Three commits before the first review summary and two after: rework_commits `2`.
+- **AC24** Test-review and QA lines fill test_review_blocking_first, qa_runs and qa_blocking_first.
+- **AC25** Two `accept` and one `reject` triage replies, one `/uphold` and one `/dismiss` give
+  findings_accepted `2`, findings_rejected `1`, disputes_upheld `1`, disputes_dismissed `1`.
+
+Negative:
+
+- **AC26** No `GITHUB_TOKEN`: exit code 2, the message says "Set GITHUB_TOKEN", the CSV is unchanged.
+- **AC27** GitHub answers 401: exit code 1, the message says the token was refused, the CSV is
+  unchanged.
+- **AC28** GitHub answers 403 with `x-ratelimit-remaining: 0`: exit code 1, the message says when
+  the limit resets, the CSV is unchanged.
+- **AC29** A malformed summary line (`vaikhari-review v1 blocking=two`) is ignored: review_runs `0`,
+  blocking_first empty.
+- **AC30** A reaction or reply from anyone other than the owner does not judge a finding.
+- **AC31** A summary line from an account other than the bots and the owner is ignored.
+- **AC32** One failed check run on the first commit, even if a later commit passed: ci_first_pass
+  `false`.
+
+Edge:
+
+- **AC33** An open PR has state `open` and an empty lead_time_hours; a PR closed without merging has
+  state `closed` and an empty lead_time_hours.
+- **AC34** A PR with no owner label has an empty owner.
+- **AC35** A PR with both owner labels stops the run with exit code 1, names the PR, and leaves the
+  CSV unchanged.
+- **AC36** 130 PRs over two API pages give 130 rows; no PRs give only the header row.
+- **AC37** No check runs on the first commit: ci_first_pass empty.
+- **AC38** A title with commas and quotes (`Fix "login", again`) reads back unchanged from the CSV.
 
 ### Automation (v1.1, checked live on `main` with throwaway issues)
 
@@ -282,6 +372,16 @@ The engineer turns these into Gherkin at build time.
 - **AC42** `review.yml` does not review PRs labelled `owner:ai`.
 - **AC43** Every job leaves a run record. The first three live features also record by hand how much
   of the 5-hour subscription window they used.
+
+### Design (v1.1)
+
+- **AC44** `/design` adds an artboard per screen state the ACs name, at three breakpoints, and writes
+  the canvas link and version id into the spec.
+- **AC45** `/design` on a spec with no screen changes does nothing and says so.
+- **AC46** `/design-check` posts `Q` findings for differences, citing the artboard and breakpoint,
+  and its QA summary line.
+- **AC47** The CI design checks fail a build with a hard-coded colour, horizontal overflow at any
+  breakpoint, or an AC-named element missing.
 
 ## Non-behavioural criteria
 
@@ -297,12 +397,15 @@ The engineer turns these into Gherkin at build time.
 - v1.1 by 20 Dec (agreed): the automation workflow and labels, checked live; the designer agent,
   the visual-language record and the design checks.
 - After M1: the design-check rubric, written with the owner in a Q&A.
-- Then the docs PR: `specs.md`, `qa.md`, stage-to-rules map, and rule 2 in `CLAUDE.md` and
-  `testing.md` changed from "approve Gherkin scenarios" to "approve ACs".
+- This PR also changes rule 2 in `CLAUDE.md` and the scenarios section of `testing.md` from
+  "approve Gherkin scenarios" to "approve acceptance criteria", so this spec does not merge against
+  a blocking rule.
+- Later docs PR: `specs.md` (spec writing), `qa.md`, the stage-to-rules map, the visual-language
+  record, and the spec template's sections.
 
 ## Decisions
 
-- Four role agents with handoffs through files (owner, 2026-12-05).
+- Five role agents with handoffs through files (owner, 2026-12-05).
 - The product owner writes journeys and ACs; the engineer writes Gherkin (owner, 2026-12-05).
 - Findings loop with engineer accept or reject, owner rules on disputes, max 2 rounds (owner, 2026-12-05).
 - Sonnet for every agent on Pro; revisit Opus for the reviewer after usage data (owner, 2026-12-05).

@@ -60,7 +60,15 @@ skills as slash commands, `PreToolUse` hooks), GitHub Actions and small Python s
 - Harder: more runs per feature against Pro limits; more moving parts (agent files, hooks,
   workflow, labels) to keep consistent.
 - The rulebook changes: rule 2 in `CLAUDE.md` and `testing.md` move from "approve Gherkin scenarios"
-  to "approve acceptance criteria". That is a separate docs PR.
+  to "approve acceptance criteria", in the same PR as this record. Specs approved earlier keep their
+  Gherkin scenarios.
+- Rule 8 in `CLAUDE.md` (CI never calls paid APIs) is about per-token API spend from tests and
+  evals. Harness runs in CI use the owner's flat-rate subscription, are capped in turns and time,
+  and start only on his label or comment, like the existing reviewer agent. They stay within rule 8;
+  if the harness ever moves to an API key, it needs a new record.
+- "Guardrails and token budget logic" in `CLAUDE.md`'s owner-only list means the tutor app's LLM
+  guardrails. The harness hooks and turn caps are delivery plumbing that Claude may write, but no
+  agent role may change them (the hook blocks `harness/`).
 - Revisit when: the first three features show their usage share of the subscription window; the
   owner's evals milestone (M2) makes it possible to evaluate the agents themselves; or the harness
   moves to its own repository.

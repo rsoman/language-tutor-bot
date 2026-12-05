@@ -29,8 +29,10 @@ Architecture decisions are in `docs/adr/`, UI and product rules in `docs/design/
 ## Blocking rules everywhere
 
 1. **One task per thread.** Hand off through the spec, the PR and project memory.
-2. **Spec first.** Every feature starts from `specs/NNN-name.md`, whose test scenarios (positive,
-   negative, edge) the owner approves in a spec-only PR before any code.
+2. **Spec first.** Every feature starts from `specs/NNN-name.md`, whose numbered acceptance criteria
+   (positive, negative, edge) the owner approves in a spec-only PR before any code. The engineer
+   writes the Gherkin scenarios from them, and the lead engineer reviews those before any code
+   (ADR 0006, spec 014).
 3. **Strict TDD.** Tests from the spec first, shown failing, then the code. Never change acceptance
    criteria to make tests pass. Never skip a test to get green.
 4. **Verify before push.** The pre-push hook must pass (`git config core.hooksPath .githooks`).

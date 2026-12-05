@@ -2,13 +2,18 @@
 
 Applies to all code, the owner's included. **B** = blocking, **N** = non-blocking.
 
-## Scenarios first, approved before code (B)
+## Acceptance criteria first, approved before code (B)
 
-1. The spec (`specs/NNN-name.md`) lists its test scenarios: positive, negative and edge cases,
-   as Given/When/Then.
-2. The spec goes in a **spec-only PR**. The owner approves it before any code PR for it starts.
-3. The code PR implements exactly those scenarios. Changing a scenario means changing the spec,
-   with the owner's approval. Never change acceptance criteria to make a test pass.
+1. The spec (`specs/NNN-name.md`) lists numbered acceptance criteria (`AC1`, `AC2`...) as plain
+   sentences: positive, negative and edge cases.
+2. The spec goes in a **spec-only PR**. The owner approves the ACs before any code for it starts.
+3. The engineer writes Given/When/Then scenarios from the ACs, each tagged with the AC it covers
+   (`@AC3`), then the failing tests. The lead engineer reviews scenarios and tests against the ACs
+   before any code is written (ADR 0006, spec 014).
+4. The code implements exactly those ACs. Changing an AC means changing the spec, with the owner's
+   approval. Never change acceptance criteria to make a test pass.
+
+Specs approved before 2026-12-05 keep their Gherkin scenarios as written; they count as their ACs.
 
 ## Strict TDD (B)
 
