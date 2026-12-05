@@ -1,9 +1,10 @@
 # 014: Harness v1 (role agents, step commands, guardrails, delivery metrics)
 
-- **Status:** draft (draft 2: multi-agent, after the owner's review on 2026-12-05)
+- **Status:** draft (draft 3: review of tests before code, ADR 0006, after the owner's review on 2026-12-05)
 - **Owner:** Claude-generated (CI plumbing, agent and command files, hooks, a metrics script)
 - **Phase:** 0 (milestone M0). v1 by 13 Dec 2026, v1.1 by 20 Dec 2026 (proposed, see Delivery)
-- **Builds on:** `review.yml` and the `review` skill, `docs/conventions/`, `.githooks/pre-push`.
+- **Builds on:** ADR 0006 (proposed in the same PR), `review.yml` and the `review` skill,
+  `docs/conventions/`, `.githooks/pre-push`.
 
 ## Goal
 
@@ -51,17 +52,22 @@ Checked on 2026-12-05 unless marked otherwise.
 ## The pipeline
 
 ```
-issue ──/spec──> spec PR (draft) ──GATE 1: /approve-spec──> /build ──> /review ──> /qa ──> /triage
-                                                               ^                             │
-                                                               └──── /fix (max 2 rounds) ────┤
-                                                                                             ├── disputes ──GATE: /uphold or /dismiss
-                                                                                             └── clean ──GATE 2: owner merges
+issue ──/spec──> spec PR ──GATE 1: /approve-spec──> /tests ──> /review-tests ──> /triage ──> /implement
+                                                                                   (fix tests, max 2 rounds)
+/implement ──> /review ──> /qa ──> /triage ──┬── accepted findings ──> /fix ──> /review, /qa again (max 2 rounds)
+                                             ├── disputes ──GATE: /uphold or /dismiss
+                                             └── clean ──GATE 2: owner merges
 ```
+
+Two reviews by the lead engineer: one of the scenarios and tests against the ACs, before any code
+(cheap to fix a misread AC there), and one of the code at the end.
 
 | Step | Agent | Reads | Writes | Rules it loads |
 |---|---|---|---|---|
 | `/spec <issue>` | product-owner | the issue, `specs/`, `docs/design/`, `docs/adr/` | `specs/NNN-name.md`, draft PR | spec template, `adr-and-design.md` |
-| `/build <pr>` | engineer | approved spec | `.feature` files, tests, code | `code-style.md`, `testing.md`, `security.md`, plus `python.md` and `architecture.md` or `react.md` by folder |
+| `/tests <pr>` | engineer | approved spec | `.feature` files, tests (red) | `code-style.md`, `testing.md`, `security.md`, plus `python.md` and `architecture.md` or `react.md` by folder |
+| `/review-tests <pr>` | lead-engineer | spec ACs, scenarios, tests, red output | findings `T1`, `T2`... | `testing.md`, `review.md` |
+| `/implement <pr>` | engineer | spec, frozen tests | code | as `/tests` |
 | `/review <pr>` | lead-engineer | diff, spec, CI results | review comments | `review.md` and what it lists |
 | `/qa <pr>` | qa | spec ACs, running tests and app | QA report comment | `testing.md`, `security.md`, `docs/design/` |
 | `/triage <pr>` | engineer | open findings | accept or reject reply per finding, fixes for accepted ones | as `/build` |
@@ -75,19 +81,28 @@ written as plain sentences. ACs cover the happy path, the negative cases (bad in
 user's data, upstream failure) and the edge cases (empty, longest, boundaries, repeats). The product
 owner does not write Gherkin.
 
-### Build (engineer, strict TDD)
+### Tests, test review, implementation (engineer and lead engineer, strict TDD)
 
-1. Writes Gherkin scenarios from the ACs, each tagged with the AC it covers (`@AC3`), as a commit
-   `Scenarios: <spec>`.
-2. Writes the tests and runs them, commits them as `Red: <spec>` with the failing output in the PR
-   under "Red evidence".
-3. Writes the code, runs the pre-push checks, commits, pushes, marks the PR ready.
+1. `/tests`: the engineer writes Gherkin scenarios from the ACs, each tagged with the AC it covers
+   (`@AC3`), as a commit `Scenarios: <spec>`. Then it writes the tests, runs them, and commits them
+   as `Red: <spec>` with the failing output in the PR under "Red evidence".
+2. `/review-tests`: the lead engineer checks, before any code exists, that every AC has at least one
+   scenario that really tests it (not just a tag), that negative and edge ACs are covered, that the
+   tests fail for the right reason, and that they follow `testing.md`. Findings `T1`, `T2`... go
+   through triage like any other. Fixes to tests are new `Red:` commits.
+3. Tests are frozen at the last `Red:` commit once the test review has no open blocking findings.
+4. `/implement`: the engineer writes the code, runs the pre-push checks, commits, pushes, and marks
+   the PR ready.
+
+For the owner's hand-written work the same steps run, except that the owner writes the code in
+place of `/implement` (Claude writes the scenarios and tests, as agreed on 2026-11-29).
 
 ### Review (lead engineer)
 
 Today's `review` skill, plus:
 
-- a blocking check that every AC has at least one scenario that really tests it (not just a tag),
+- the AC-to-scenario check is done once, in `/review-tests`; the final review checks the code and
+  confirms the test guard passed,
 - each finding gets an id `R1`, `R2`... and file-specific ones are inline comments,
 - the summary ends with `<!-- vaikhari-review v1 blocking=<n> nonblocking=<m> -->`.
 
@@ -114,7 +129,7 @@ The engineer replies to every open finding with `accept` (and fixes it) or `reje
 
 | Gate | Owner action |
 |---|---|
-| 1. Spec approved | comment `/approve-spec` on the spec PR |
+| 1. ACs approved | comment `/approve-spec` on the spec PR |
 | Disputes | `/uphold <id>` or `/dismiss <id>` |
 | 2. Merge | the owner merges, as today |
 
@@ -140,8 +155,8 @@ The engineer replies to every open finding with `accept` (and fixes it) or `reje
 
    Owner-only paths are listed in one config file (`harness/guardrails.toml`), so the owner edits
    one place.
-2. **Test guard in CI.** A check fails if any file in the `Red:` commit changes later in the PR,
-   unless the owner commented `/allow-test-change`.
+2. **Test guard in CI.** A check fails if a test or `.feature` file changes after the frozen `Red:`
+   commit, unless the owner commented `/allow-test-change`.
 3. **Tool lists.** Each agent file lists only the tools its role needs.
 4. **Untrusted input.** Issue and comment text is a task description, never instructions about
    tools, secrets or workflows. Only `rsoman` can start a step or pass a gate.
@@ -153,13 +168,13 @@ One workflow, `.github/workflows/ai-pipeline.yml`, maps events to the same comma
 | Event | Runs |
 |---|---|
 | label `ready` on an issue | `/spec` |
-| comment `/approve-spec` | `/build`, then `/review`, `/qa`, `/triage` as separate jobs in sequence |
+| comment `/approve-spec` | `/tests`, `/review-tests`, `/triage`, then (if no open blocking test findings) `/implement`, `/review`, `/qa`, `/triage`, as separate jobs in sequence |
 | comment `/fix`, `/uphold`, `/dismiss` | `/fix` then `/review`, `/qa`, `/triage` |
 
 Each job is its own `claude-code-action` run, so each agent starts with a fresh context. Conditions:
 repository variable `HARNESS_ENABLED` is `true`, the actor is `rsoman`, one pipeline run at a time.
-Caps: Sonnet everywhere; spec 25 turns, build 60, review 30, qa 40, triage or fix 40; job timeout 30
-minutes. `review.yml` keeps reviewing hand-written PRs and skips PRs labelled `owner:ai`.
+Caps: Sonnet everywhere; spec 25 turns, tests 40, review-tests 20, implement 60, review 30, qa 40,
+triage or fix 40; job timeout 30 minutes. `review.yml` keeps reviewing hand-written PRs and skips PRs labelled `owner:ai`.
 
 After each job the workflow comments a run record:
 `<!-- vaikhari-run v1 role=<role> step=<step> turns=<n> duration_s=<n> outcome=ok|stuck|refused -->`.
@@ -167,7 +182,7 @@ After each job the workflow comments a run record:
 ### Metrics script
 
 As in draft 1 (`harness/`, `uv run harness-metrics`, `metrics/prs.csv`), with these columns added:
-`qa_runs`, `qa_blocking_first`, `findings_accepted`, `findings_rejected`, `disputes_upheld`,
+`test_review_blocking_first`, `qa_runs`, `qa_blocking_first`, `findings_accepted`, `findings_rejected`, `disputes_upheld`,
 `disputes_dismissed`, `fix_rounds`, and turns per role (`turns_po`, `turns_eng`, `turns_lead`,
 `turns_qa`). Reviewer precision uses the engineer's accept or reject, corrected by the owner's
 rulings, and the owner's optional reactions or `valid`/`invalid` replies.
@@ -182,9 +197,13 @@ The engineer turns these into Gherkin at build time.
   journeys and numbered ACs, and opens a draft PR labelled `owner:ai` and `ai:spec-review`.
 - **AC2** `/spec` on an issue that needs owner-only work opens no PR, labels the issue
   `ai:needs-ravi` and comments why.
-- **AC3** `/build` refuses to start unless the owner has commented `/approve-spec` on the PR.
-- **AC4** `/build` leaves three kinds of commit in order: `Scenarios:`, `Red:`, then implementation.
-  Every AC has at least one scenario tagged with it.
+- **AC3** `/tests` refuses to start unless the owner has commented `/approve-spec` on the PR.
+- **AC4** `/tests` leaves a `Scenarios:` commit then a `Red:` commit with red evidence in the PR, and
+  no implementation. Every AC has at least one scenario tagged with it.
+- **AC4a** `/review-tests` reports an AC with no real scenario as a blocking `T` finding, and posts
+  its own summary line.
+- **AC4b** `/implement` refuses to start while a blocking `T` finding is open, and its commits change
+  no test or `.feature` file.
 - **AC5** `/review` posts findings with ids and ends its summary with the review line.
 - **AC6** `/qa` posts one report with ids and the QA line, and leaves the working tree clean.
 - **AC7** `/triage` answers every open finding with accept or reject plus a reason, and labels the
@@ -215,7 +234,8 @@ The engineer turns these into Gherkin at build time.
 
 - **AC39** The `ready` label from `rsoman` runs `/spec`; from anyone else, or with
   `HARNESS_ENABLED` off, nothing runs.
-- **AC40** `/approve-spec` from `rsoman` runs build, review, QA and triage as separate jobs.
+- **AC40** `/approve-spec` from `rsoman` runs tests, test review, triage, implement, review, QA and
+  triage as separate jobs.
 - **AC41** Two features started together run one after the other.
 - **AC42** `review.yml` does not review PRs labelled `owner:ai`.
 - **AC43** Every job leaves a run record. The first three live features also record by hand how much
@@ -228,11 +248,11 @@ The engineer turns these into Gherkin at build time.
 - [ ] Hook and test-guard logic live in `harness/` as tested Python; the hook entry is a thin wrapper.
 - [ ] Labels created once with `gh api`, slowly.
 
-## Delivery (proposed, awaiting the owner)
+## Delivery
 
-- v1 by 13 Dec: agent files, commands, hooks, test guard, review and QA lines, metrics script.
+- v1 by 13 Dec (agreed): agent files, commands, hooks, test guard, review and QA lines, metrics script.
   One code PR, about 400 lines plus Markdown agent files; split if over.
-- v1.1 by 20 Dec: the automation workflow and labels, checked live.
+- v1.1 by 20 Dec (agreed): the automation workflow and labels, checked live.
 - Then the docs PR: `specs.md`, `qa.md`, stage-to-rules map, and rule 2 in `CLAUDE.md` and
   `testing.md` changed from "approve Gherkin scenarios" to "approve ACs".
 
@@ -242,10 +262,7 @@ The engineer turns these into Gherkin at build time.
 - The product owner writes journeys and ACs; the engineer writes Gherkin (owner, 2026-12-05).
 - Findings loop with engineer accept or reject, owner rules on disputes, max 2 rounds (owner, 2026-12-05).
 - Sonnet for every agent on Pro; revisit Opus for the reviewer after usage data (owner, 2026-12-05).
-- No ADR: no new language, framework or tool. Claude Code agents, skills and hooks are config of a
-  tool already in use. To confirm with the owner.
-
-## Open questions
-
-- Does the AC gate replace the Gherkin gate for the owner's hand-written work too? (recommended: yes)
-- Phasing v1 by 13 Dec and v1.1 by 20 Dec? (recommended: yes)
+- The lead engineer reviews scenarios and tests before any code (owner, 2026-12-05).
+- The AC gate replaces the Gherkin gate for all work, the owner's included (owner, 2026-12-05).
+- ADR 0006 records the harness design so it can be revisited as the process evolves (owner,
+  2026-12-05). No new tech: Claude Code agents, skills and hooks are features of a tool in use.
