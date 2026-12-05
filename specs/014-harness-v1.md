@@ -263,7 +263,7 @@ Every step run through the `harness-step` wrapper or the workflow leaves one run
 `/bug` triage):
 
 ```
-<!-- vaikhari-run v1 role=<role> step=<step> round=<n> turns=<n> duration_s=<n> in=<n> out=<n> cache_read=<n> cache_write=<n> est_usd=<x.xxxx> outcome=ok|stuck|refused -->
+<!-- vaikhari-run v1 role=<role> step=<step> round=<n> harness=<hash> turns=<n> duration_s=<n> in=<n> out=<n> cache_read=<n> cache_write=<n> est_usd=<x.xxxx> outcome=ok|stuck|refused -->
 ```
 
 - **Where the numbers come from.** Claude Code ends every non-interactive run with a result message
@@ -282,6 +282,10 @@ Every step run through the `harness-step` wrapper or the workflow leaves one run
   could not report them correctly. Steps that set a freeze point or pass work on (`/review-tests`,
   the `/bug` reproduction check) must therefore run through the wrapper or the workflow, or the
   test guard fails the PR (AC15a).
+- **`harness`** is a short hash of the harness configuration that ran: the files under
+  `.claude/agents/`, `.claude/skills/`, `.claude/settings.json` and `harness/guardrails.toml`, plus
+  the model and turn cap. It lets before-and-after comparisons tell which version produced which
+  numbers.
 - **`round`** is 1 for a step's first run on a PR and goes up by one each time the same step runs
   again on that PR.
 
@@ -323,6 +327,8 @@ runs it weekly and commits the CSV. A CI job runs the harness tests on PRs that 
 | `ai_runs`, `turns_po`, `turns_design`, `turns_eng`, `turns_lead`, `turns_qa`, `ai_duration_min` | summed from the run records |
 | `tokens_po`, `tokens_design`, `tokens_eng`, `tokens_lead`, `tokens_qa` | input plus output plus cache tokens per role |
 | `tokens_spec`, `tokens_tests`, `tokens_review_tests`, `tokens_implement`, `tokens_review`, `tokens_qa_step`, `tokens_triage`, `tokens_fix`, `tokens_bug` | the same, per step |
+| `ac_count` | number of `AC` items in the PR's spec, for tokens per AC |
+| `harness_versions` | distinct `harness` hashes seen on the PR, space-separated |
 | `cache_read_share` | cache read tokens as a share of all input tokens, two decimals |
 | `est_usd_total`, `est_usd_rework` | summed `est_usd`, all runs and rework runs only |
 | `tokens_rework` | tokens of rework runs, as defined above |
@@ -420,6 +426,10 @@ Positive:
   `cache_read_share` and `est_usd_total`.
 - **AC21b** On a PR with `/review` round 1 and 2, one `/fix` and one run that ended `stuck`, only
   the round 2 review, the fix and the stuck run count towards `tokens_rework` and `est_usd_rework`.
+- **AC21d** A PR whose spec lists AC1 to AC7 has ac_count `7`; a PR with no spec file has an empty
+  ac_count.
+- **AC21e** Run records with two different `harness` hashes give both in harness_versions, in
+  first-seen order.
 - **AC21c** A run record without token fields (older format) still counts for runs, turns and
   duration, and leaves the token columns empty rather than zero.
 - **AC22** Every check run on the PR's first commit succeeded, skipped or was neutral:
@@ -490,6 +500,9 @@ Edge:
 - v1.1 by 20 Dec (agreed): the automation workflow and labels, checked live; the designer agent,
   the visual-language record and the design checks.
 - After M1: the design-check rubric, written with the owner in a Q&A.
+- M2 (evals): a fixed set of 3 to 5 benchmark issues, replayed on each harness version to compare
+  tokens per AC at equal quality (escaped defects, `human-catch`, CI first pass, dismissed
+  findings). Baseline first: no harness tuning until about 5 features have run.
 - This PR also changes rule 2 in `CLAUDE.md` and the scenarios section of `testing.md` from
   "approve Gherkin scenarios" to "approve acceptance criteria", so this spec does not merge against
   a blocking rule.
