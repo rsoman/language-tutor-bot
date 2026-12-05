@@ -130,14 +130,34 @@ owner does not write Gherkin.
 
 ### Tests, test review, implementation (engineer and lead engineer, strict TDD)
 
-1. `/tests`: the engineer writes Gherkin scenarios from the ACs, each tagged with the AC it covers
-   (`@AC3`), as a commit `Scenarios: <spec>`. Then it writes the tests, runs them, and commits them
-   as `Red: <spec>` with the failing output in the PR under "Red evidence".
+1. `/tests`, by the engineer:
+   1. Reads the approved ACs, existing feature files and test helpers, `testing.md`, and the rule
+      files for the folders it touches.
+   2. **Contract.** Adds a "Technical design" section to the spec: endpoints, request and response
+      shapes, error codes, and which modules change. For owner-only areas (LLM output schemas) it
+      describes the shape only. If the design needs a new architecture decision (an ADR), it stops,
+      labels the PR `ai:needs-human`, and asks the owner. No extra approval gate otherwise: the lead
+      engineer checks the contract in `/review-tests` and the owner sees it at merge (owner,
+      2026-12-06).
+   3. **Scenarios.** Gherkin scenarios from the ACs, through the public API or UI, each tagged with
+      the AC it covers (`@AC3`), committed as `Scenarios: <spec>`.
+   4. **Red.** The tests, plus minimal stubs so they fail for the right reason: a route that answers
+      501, a function that raises `NotImplementedError`, no logic. Committed as `Red: <spec>` with
+      the failing output in the PR under "Red evidence".
+   5. **Mechanical red check.** `harness-step` runs the new tests and classifies each result. Good
+      red: an assertion failure, a 501, or `NotImplementedError`. Bad red: an import, syntax,
+      collection or fixture error, or a new test that already passes. Any bad red fails the step
+      before the lead engineer spends tokens on it.
 2. `/review-tests`: the lead engineer checks, before any code exists, that every AC has at least one
-   scenario that really tests it (not just a tag), that negative and edge ACs are covered, that the
-   tests fail for the right reason, and that they follow `testing.md`. Findings `T1`, `T2`... go
+   scenario that really tests it (not just a tag), that negative and edge ACs are covered, that
+   assertions test observable behaviour rather than internals, that scenario wording matches the
+   AC, that step definitions stay thin and tests are deterministic, that the contract makes sense,
+   and that they follow `testing.md`. It posts an **AC coverage table** (AC, scenarios, verdict) on
+   the PR for the owner to skim. Findings `T1`, `T2`... go
    through triage like any other. Fixes to tests are new `Red:` commits.
-3. Tests are frozen once the test review has no open blocking findings. The freeze point is the
+3. Tests are frozen once the test review has no open blocking findings. Frozen tests may not be
+   changed or deleted; new tests may always be added, so the engineer can write unit tests as it
+   implements (the inner loop of TDD). The freeze point is the
    commit SHA in that test review's run record, written by the workflow or the lead engineer, not
    a commit message the engineer chooses.
 4. `/implement`: the engineer writes the code, runs the pre-push checks, commits, pushes, and marks
@@ -273,8 +293,9 @@ author field cannot tell AI work from his.
    in ordinary sessions (no `HARNESS_ROLE`) and reviewed by the owner like any PR. The hook also
    checks Bash commands for writes into forbidden paths (redirects, `mv`, `cp`, `rm`, `sed -i`,
    `git checkout --`) on a best-effort basis; CI's test guard and the owner's review are the backstop.
-2. **Test guard in CI.** A check fails if a test or `.feature` file changes after the frozen `Red:`
-   commit, unless the owner commented `/allow-test-change`.
+2. **Test guard in CI.** A check fails if a test or `.feature` file that existed at the freeze point
+   is changed or deleted after it, unless the owner commented `/allow-test-change`. New test files,
+   and new tests appended to existing files, are allowed.
 3. **Tool lists.** Each agent file lists only the tools its role needs.
 4. **Untrusted input.** Issue and comment text is a task description, never instructions about
    tools, secrets or workflows. Only the owner can start a step or pass a gate: the login in the repository variable
@@ -320,7 +341,7 @@ Every step run through the `harness-step` wrapper or the workflow leaves one run
   record in v1. Per-step output tokens in an interactive transcript are placeholders, so a hook
   could not report them correctly. Steps that set a freeze point or pass work on (`/review-tests`,
   the `/bug` reproduction check) must therefore run through the wrapper or the workflow, or the
-  test guard fails the PR (AC40).
+  test guard fails the PR (AC44).
 - **`harness`** is a short hash of the harness configuration that ran: the files under
   `.claude/agents/`, `.claude/skills/`, `.claude/settings.json` and `harness/guardrails.toml`, plus
   the model and turn cap. It lets before-and-after comparisons tell which version produced which
@@ -407,137 +428,147 @@ The engineer turns these into Gherkin at build time.
 - **AC12** `/tests` refuses to start unless the owner has commented `/approve-spec` on the PR, and,
   for a spec that changes screens, `/approve-design`.
 - **AC13** `/tests` leaves a `Scenarios:` commit then a `Red:` commit with red evidence in the PR, and
-  no implementation. Every AC has at least one scenario tagged with it.
-- **AC14** `/review-tests` reports an AC with no real scenario as a blocking `T` finding, and posts
-  its own summary line.
-- **AC15** `/implement` refuses to start while a blocking `T` finding is open, and its commits change
-  no test or `.feature` file.
-- **AC16** `/review` posts findings with ids and ends its summary with the review line.
-- **AC17** `/qa` posts one report with ids and the QA line, and leaves the working tree clean.
-- **AC18** `/triage` answers every open finding with accept or reject plus a reason, and labels the
+  no implementation beyond stubs (501 routes, `NotImplementedError`). Every AC has at least one
+  scenario tagged with it.
+- **AC14** `/tests` adds a "Technical design" section to the spec before the `Scenarios:` commit;
+  when the design needs a new ADR, it stops with `ai:needs-human` and a question instead.
+- **AC15** The mechanical red check passes when every new test fails by assertion, 501 or
+  `NotImplementedError`.
+- **AC16** The mechanical red check fails, naming the test, when a new test fails by an import,
+  syntax, collection or fixture error, or already passes.
+- **AC17** `/review-tests` reports an AC with no real scenario as a blocking `T` finding, posts an
+  AC coverage table, and posts its own summary line.
+- **AC18** `/implement` refuses to start while a blocking `T` finding is open, and its commits change
+  or delete no frozen test or `.feature` file (adding new tests is allowed).
+- **AC19** `/review` posts findings with ids and ends its summary with the review line.
+- **AC20** `/qa` posts one report with ids and the QA line, and leaves the working tree clean.
+- **AC21** `/triage` answers every open finding with accept or reject plus a reason, and labels the
   PR `ai:disputed` if any is rejected.
-- **AC19** `/run` on a PR stops at the next gate and says which gate and what the owner should do.
-- **AC20** After two fix rounds with blocking findings still open, the PR gets `ai:stuck`.
-- **AC21** `uv run harness-step <step> <pr>` runs the step with `HARNESS_ROLE` set for its role,
+- **AC22** `/run` on a PR stops at the next gate and says which gate and what the owner should do.
+- **AC23** After two fix rounds with blocking findings still open, the PR gets `ai:stuck`.
+- **AC24** `uv run harness-step <step> <pr>` runs the step with `HARNESS_ROLE` set for its role,
   posts one run record with the token fields from the result message, and exits non-zero without
   posting if the run produced no result message.
-- **AC22** `/approve-spec`, `/approve-design`, `/uphold`, `/dismiss` and `/allow-test-change` from
+- **AC25** `/approve-spec`, `/approve-design`, `/uphold`, `/dismiss` and `/allow-test-change` from
   anyone other than `HARNESS_OWNER` change nothing, and the next step says it ignored them.
-- **AC23** `/uphold` or `/dismiss` with an id that is not an open finding on the PR changes nothing
+- **AC26** `/uphold` or `/dismiss` with an id that is not an open finding on the PR changes nothing
   and replies with the open ids.
-- **AC24** `/run` on a closed or merged PR, or on an issue labelled `ai:needs-human`, runs nothing and
+- **AC27** `/run` on a closed or merged PR, or on an issue labelled `ai:needs-human`, runs nothing and
   says why. `/run` on an issue with no PR runs `/spec`, or `/bug` if the issue is labelled `bug`.
 
 ### Bugs (v1)
 
-- **AC25** `/bug` posts a triage comment naming the spec file and AC the bug breaks.
-- **AC26** `/bug` on behaviour no AC covers opens no PR, labels the issue `ai:needs-spec`, and says
+- **AC28** `/bug` posts a triage comment naming the spec file and AC the bug breaks.
+- **AC29** `/bug` on behaviour no AC covers opens no PR, labels the issue `ai:needs-spec`, and says
   which spec it would change.
-- **AC27** `/bug` opens a draft PR labelled `owner:ai` and `bug` whose first commit is a `Red: bug
+- **AC30** `/bug` opens a draft PR labelled `owner:ai` and `bug` whose first commit is a `Red: bug
   #<issue>` test that fails, with the failing output in the PR, before any fix commit.
-- **AC28** The reproduction test is tagged with the AC it covers.
-- **AC29** The lead engineer's reproduction check reports a test that fails for a different reason
+- **AC31** The reproduction test is tagged with the AC it covers.
+- **AC32** The lead engineer's reproduction check reports a test that fails for a different reason
   than the issue describes as a blocking `T` finding, and no fix starts while it is open.
-- **AC30** The reproduction check leaves a run record with the freeze point, so the test guard
-  (AC40) passes a correct `/bug` PR.
-- **AC31** After the fix, the reproduction test passes and the PR goes through review, QA and triage
+- **AC33** The reproduction check leaves a run record with the freeze point, so the test guard
+  (AC44) passes a correct `/bug` PR.
+- **AC34** After the fix, the reproduction test passes and the PR goes through review, QA and triage
   like a feature PR.
 
 ### Guardrails
 
-- **AC32** The hook blocks a write outside the role's allowed paths and tells the agent why.
-- **AC33** The hook blocks writes to the always-forbidden paths for every role.
-- **AC34** The hook allows a write inside the allowed paths.
-- **AC35** With no `HARNESS_ROLE` set (the owner's own sessions), the hook allows everything. The
+- **AC35** The hook blocks a write outside the role's allowed paths and tells the agent why.
+- **AC36** The hook blocks writes to the always-forbidden paths for every role.
+- **AC37** The hook allows a write inside the allowed paths.
+- **AC38** With no `HARNESS_ROLE` set (the owner's own sessions), the hook allows everything. The
   automation workflow sets `HARNESS_ROLE` on every agent job and fails the job before Claude starts
   if it is empty.
-- **AC36** With an unknown `HARNESS_ROLE`, the hook blocks every write.
-- **AC37** With any `HARNESS_ROLE`, a write to `harness/` or `metrics/` is blocked.
-- **AC38** If the hook cannot read its input or its config, it blocks (exit code 2) and says why.
-- **AC39** The test guard fails a PR when a test or `.feature` file changed after the freeze point, and passes when the owner
-  commented `/allow-test-change` or nothing changed.
-- **AC40** The test guard fails an `owner:ai` PR that has implementation commits but no recorded
+- **AC39** With an unknown `HARNESS_ROLE`, the hook blocks every write.
+- **AC40** With any `HARNESS_ROLE`, a write to `harness/` or `metrics/` is blocked.
+- **AC41** If the hook cannot read its input or its config, it blocks (exit code 2) and says why.
+- **AC42** The test guard fails a PR when a frozen test or `.feature` file was changed or deleted
+  after the freeze point, and passes when the owner commented `/allow-test-change` or nothing
+  frozen changed.
+- **AC43** The test guard passes when the only test changes after the freeze point are new test
+  files or new tests added to existing files.
+- **AC44** The test guard fails an `owner:ai` PR that has implementation commits but no recorded
   freeze point, and says so.
 
 ### Metrics script
 
 Positive:
 
-- **AC41** A merged PR labelled `owner:ai`, opened 2026-12-01T10:00:00Z and merged
+- **AC45** A merged PR labelled `owner:ai`, opened 2026-12-01T10:00:00Z and merged
   2026-12-01T13:30:00Z with 120 additions and 30 deletions, becomes one row with owner `ai`, state
   `merged`, lead_time_hours `3.5` and changed_lines `150`.
-- **AC42** Rows are sorted by PR number (PRs 7, 3, 12 give rows 3, 7, 12).
-- **AC43** With two review summary lines, `blocking=2 nonblocking=3` then `blocking=0 nonblocking=1`,
+- **AC46** Rows are sorted by PR number (PRs 7, 3, 12 give rows 3, 7, 12).
+- **AC47** With two review summary lines, `blocking=2 nonblocking=3` then `blocking=0 nonblocking=1`,
   the row has review_runs `2`, blocking_first `2`, nonblocking_first `3`.
-- **AC44** Findings are judged by the rule above: one accepted by the engineer, one dismissed by the
+- **AC48** Findings are judged by the rule above: one accepted by the engineer, one dismissed by the
   owner, one with the owner's thumbs up, one with no answer give findings_valid `2`,
   findings_invalid `1`, findings_unjudged `1`.
-- **AC45** An issue labelled `escaped-defect` whose body says `Defect from #12` gives row 12
+- **AC49** An issue labelled `escaped-defect` whose body says `Defect from #12` gives row 12
   escaped_defects `1`.
-- **AC46** Run records `role=engineer turns=20 duration_s=300` and `role=lead-engineer turns=10
+- **AC50** Run records `role=engineer turns=20 duration_s=300` and `role=lead-engineer turns=10
   duration_s=1500` give ai_runs `2`, turns_eng `20`, turns_lead `10`, ai_duration_min `30.0`.
-- **AC47** Run records with token fields fill the per-role and per-step token columns,
+- **AC51** Run records with token fields fill the per-role and per-step token columns,
   `cache_read_share` and `est_usd_total`.
-- **AC48** On a PR with `/review` round 1 and 2, one `/fix` and one run that ended `stuck`, only
+- **AC52** On a PR with `/review` round 1 and 2, one `/fix` and one run that ended `stuck`, only
   the round 2 review, the fix and the stuck run count towards `tokens_rework` and `est_usd_rework`.
-- **AC49** A PR whose spec lists AC1 to AC18 has ac_count `7`; a PR with no spec file has an empty
+- **AC53** A PR whose spec lists AC1 to AC21 has ac_count `7`; a PR with no spec file has an empty
   ac_count.
-- **AC50** Run records with two different `harness` hashes give both in harness_versions, in
+- **AC54** Run records with two different `harness` hashes give both in harness_versions, in
   first-seen order.
-- **AC51** A run record without token fields (older format) still counts for runs, turns and
+- **AC55** A run record without token fields (older format) still counts for runs, turns and
   duration, and leaves the token columns empty rather than zero.
-- **AC52** Every check run on the PR's first commit succeeded, skipped or was neutral:
+- **AC56** Every check run on the PR's first commit succeeded, skipped or was neutral:
   ci_first_pass `true`.
-- **AC53** Three commits before the first review summary and two after: rework_commits `2`.
-- **AC54** Test-review and QA lines fill test_review_blocking_first, qa_runs and qa_blocking_first.
-- **AC55** Two `accept` and one `reject` triage replies, one `/uphold` and one `/dismiss` give
+- **AC57** Three commits before the first review summary and two after: rework_commits `2`.
+- **AC58** Test-review and QA lines fill test_review_blocking_first, qa_runs and qa_blocking_first.
+- **AC59** Two `accept` and one `reject` triage replies, one `/uphold` and one `/dismiss` give
   findings_accepted `2`, findings_rejected `1`, disputes_upheld `1`, disputes_dismissed `1`.
 
 Negative:
 
-- **AC56** No `GITHUB_TOKEN`: exit code 2, the message says "Set GITHUB_TOKEN", the CSV is unchanged.
-- **AC57** GitHub answers 401: exit code 1, the message says the token was refused, the CSV is
+- **AC60** No `GITHUB_TOKEN`: exit code 2, the message says "Set GITHUB_TOKEN", the CSV is unchanged.
+- **AC61** GitHub answers 401: exit code 1, the message says the token was refused, the CSV is
   unchanged.
-- **AC58** GitHub answers 429, or 403 with `x-ratelimit-remaining: 0`: exit code 1, the message says when
+- **AC62** GitHub answers 429, or 403 with `x-ratelimit-remaining: 0`: exit code 1, the message says when
   the limit resets, the CSV is unchanged.
-- **AC59** A malformed summary line (`vaikhari-review v1 blocking=two`) is ignored: review_runs `0`,
+- **AC63** A malformed summary line (`vaikhari-review v1 blocking=two`) is ignored: review_runs `0`,
   blocking_first empty.
-- **AC60** A reaction or reply from anyone other than the owner does not judge a finding.
-- **AC61** A summary line from an account other than the bots and the owner is ignored.
-- **AC62** One failed check run on the first commit, even if a later commit passed: ci_first_pass
+- **AC64** A reaction or reply from anyone other than the owner does not judge a finding.
+- **AC65** A summary line from an account other than the bots and the owner is ignored.
+- **AC66** One failed check run on the first commit, even if a later commit passed: ci_first_pass
   `false`.
 
 Edge:
 
-- **AC63** An open PR has state `open` and an empty lead_time_hours; a PR closed without merging has
+- **AC67** An open PR has state `open` and an empty lead_time_hours; a PR closed without merging has
   state `closed` and an empty lead_time_hours.
-- **AC64** A PR with no owner label has an empty owner.
-- **AC65** A PR with both owner labels stops the run with exit code 1, names the PR, and leaves the
+- **AC68** A PR with no owner label has an empty owner.
+- **AC69** A PR with both owner labels stops the run with exit code 1, names the PR, and leaves the
   CSV unchanged.
-- **AC66** 130 PRs over two API pages give 130 rows; no PRs give only the header row.
-- **AC67** No check runs on the first commit: ci_first_pass empty.
-- **AC68** A title with commas and quotes (`Fix "login", again`) reads back unchanged from the CSV.
+- **AC70** 130 PRs over two API pages give 130 rows; no PRs give only the header row.
+- **AC71** No check runs on the first commit: ci_first_pass empty.
+- **AC72** A title with commas and quotes (`Fix "login", again`) reads back unchanged from the CSV.
 
 ### Automation (v1.1, checked live on `main` with throwaway issues)
 
-- **AC69** The `ready` label from `HARNESS_OWNER` runs `/spec`; from anyone else, or with
+- **AC73** The `ready` label from `HARNESS_OWNER` runs `/spec`; from anyone else, or with
   `HARNESS_ENABLED` off, nothing runs.
-- **AC70** For a spec that changes screens, `/approve-spec` runs nothing more and the PR waits for
+- **AC74** For a spec that changes screens, `/approve-spec` runs nothing more and the PR waits for
   `/approve-design`. Otherwise `/approve-spec` (or `/approve-design`) from `HARNESS_OWNER` runs tests, test review, triage, implement, review, QA and
   triage as separate jobs.
-- **AC71** Two features started together run one after the other.
-- **AC72** `review.yml` does not review PRs labelled `owner:ai`.
-- **AC73** Every job leaves a run record with token fields. The first three live features also record by hand how much
+- **AC75** Two features started together run one after the other.
+- **AC76** `review.yml` does not review PRs labelled `owner:ai`.
+- **AC77** Every job leaves a run record with token fields. The first three live features also record by hand how much
   of the 5-hour subscription window they used.
 
 ### Design (v1.1)
 
-- **AC74** `/design` adds an artboard per screen state the ACs name, at three breakpoints, and writes
+- **AC78** `/design` adds an artboard per screen state the ACs name, at three breakpoints, and writes
   the canvas link and version id into the spec.
-- **AC75** `/design` on a spec with no screen changes does nothing and says so.
-- **AC76** `/design-check` posts `Q` findings for differences, citing the artboard and breakpoint,
+- **AC79** `/design` on a spec with no screen changes does nothing and says so.
+- **AC80** `/design-check` posts `Q` findings for differences, citing the artboard and breakpoint,
   and its QA summary line.
-- **AC77** The CI design checks fail a build with a hard-coded colour, horizontal overflow at any
+- **AC81** The CI design checks fail a build with a hard-coded colour, horizontal overflow at any
   breakpoint, or an AC-named element missing.
 
 ## Non-behavioural criteria
@@ -574,6 +605,9 @@ Edge:
 - Findings loop with engineer accept or reject, owner rules on disputes, max 2 rounds (owner, 2026-12-05).
 - Sonnet for every agent on Pro; revisit Opus for the reviewer after usage data (owner, 2026-12-05).
 - The lead engineer reviews scenarios and tests before any code (owner, 2026-12-05).
+- `/tests` details: engineer writes the contract (no extra gate), stubs allowed in the red commit,
+  mechanical red check before the LLM test review, frozen tests may not change but new tests may be
+  added (owner, 2026-12-06).
 - The AC gate replaces the Gherkin gate for all work, the owner's included (owner, 2026-12-05).
 - Designer agent; designs stay in the claude.ai canvas; separate design gate; rubric drafted by
   Claude in a Q&A and approved by the owner (owner, 2026-12-05).
