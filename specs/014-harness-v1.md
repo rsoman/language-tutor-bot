@@ -259,7 +259,7 @@ triage or fix 40; job timeout 30 minutes. `review.yml` keeps reviewing hand-writ
 
 ### Run records and token usage
 
-Every step, by hand or automated, leaves one run record on the PR (or the issue, for `/spec` and
+Every step run through the `harness-step` wrapper or the workflow leaves one run record on the PR (or the issue, for `/spec` and
 `/bug` triage):
 
 ```
@@ -279,7 +279,9 @@ Every step, by hand or automated, leaves one run record on the PR (or the issue,
   reads cost far less than fresh input.
 - **Interactive sessions** (the owner typing in Claude Code, not through the wrapper) leave no run
   record in v1. Per-step output tokens in an interactive transcript are placeholders, so a hook
-  could not report them correctly.
+  could not report them correctly. Steps that set a freeze point or pass work on (`/review-tests`,
+  the `/bug` reproduction check) must therefore run through the wrapper or the workflow, or the
+  test guard fails the PR (AC15a).
 - **`round`** is 1 for a step's first run on a PR and goes up by one each time the same step runs
   again on that PR.
 
@@ -291,7 +293,8 @@ later dismissed, which the script reports as a count next to the token totals.
 
 ### Metrics script
 
-A small Python project in `harness/` (its own `pyproject.toml`; uv, pytest, pytest-bdd, httpx,
+A small Python project in `harness/` with two commands, `harness-metrics` (below) and
+`harness-step` (the run wrapper above), plus the hook and test guard logic (its own `pyproject.toml`; uv, pytest, pytest-bdd, httpx,
 ruff, pyright; no new tech). Command: `uv run harness-metrics --repo rsoman/language-tutor-bot`.
 It reads `GITHUB_TOKEN` from the environment (for example `GITHUB_TOKEN=$(gh auth token)`), reads all
 pull requests through the GitHub REST API, and writes `metrics/prs.csv` at the repository root, one
