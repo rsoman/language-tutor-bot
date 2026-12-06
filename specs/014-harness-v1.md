@@ -737,6 +737,12 @@ Edge:
   `.harness/project.toml`; with that file missing they stop with a clear message and change nothing.
 - **AC111** Markers carrying another project's id are ignored by the metrics script and the ledger.
 
+### Writing
+
+- **AC112** Each agent file states its role's writing row from "How each role writes", and
+  `/review` raises a non-blocking finding for padded text or text in the wrong register, citing
+  that table.
+
 ## Non-behavioural criteria
 
 - [ ] Lint, format, types and tests pass in CI, including a new `harness` job.
@@ -744,7 +750,6 @@ Edge:
 - [ ] Hook and test-guard logic live in `harness/` as tested Python; the hook entry is a thin wrapper.
 - [ ] Labels created once with `gh api`, slowly.
 - [ ] No project name, repository or login appears in `harness/` code; only in `.harness/`.
-- [ ] Each agent file states how its role writes (table above).
 
 ## Delivery
 
