@@ -4,8 +4,9 @@ Applies to all code, the owner's included. **B** = blocking, **N** = non-blockin
 
 ## Acceptance criteria first, approved before code (B)
 
-1. The spec (`specs/NNN-name.md`) lists numbered acceptance criteria (`AC1`, `AC2`...) as plain
-   sentences: positive, negative and edge cases.
+1. The spec (`specs/NNN-name.md`) lists numbered acceptance criteria (`AC1`, `AC2`...) as plain,
+   functional sentences: positive, negative and edge cases. Technical design goes in the plan
+   (`docs/plans/NNN-name.md`), which the engineer writes, not in the spec.
 2. The spec goes in a **spec-only PR**. The owner approves the ACs before any code for it starts.
 3. The engineer writes Given/When/Then scenarios from the ACs, each tagged with the AC it covers
    (`@AC3`), then the failing tests. The lead engineer reviews scenarios and tests against the ACs
