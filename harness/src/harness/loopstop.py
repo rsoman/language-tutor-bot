@@ -25,6 +25,9 @@ class CheckResult:
 
 
 def check_regression(repo: Path, project: Project, *, fix_sha: str, test_path: str) -> CheckResult:
+    parts = Path(test_path).parts
+    if Path(test_path).is_absolute() or ".." in parts:
+        return CheckResult(False, f"Test path must stay inside the repository: {test_path}")
     runner = next((r for r in project.runners if test_path.startswith(r.prefix)), None)
     if runner is None:
         return CheckResult(False, f"No test runner in the project settings for {test_path}")
@@ -84,11 +87,16 @@ def _changed_lines(repo: Path, sha: str) -> tuple[set[tuple[str, str]], set[tupl
     added: set[tuple[str, str]] = set()
     removed: set[tuple[str, str]] = set()
     current = ""
+    in_header = False
     for line in diff.splitlines():
-        if line.startswith("+++ "):
-            current = line[6:] if line.startswith("+++ b/") else current
-        elif line.startswith("--- "):
-            current = line[6:] if line.startswith("--- a/") else current
+        if line.startswith("diff --git "):
+            # "diff --git a/<path> b/<path>": the file name, then header lines until the first hunk.
+            current = line.split(" b/", 1)[-1]
+            in_header = True
+        elif line.startswith("@@"):
+            in_header = False
+        elif in_header:
+            continue
         elif line.startswith("+") and line[1:].strip():
             added.add((current, line[1:].strip()))
         elif line.startswith("-") and line[1:].strip():

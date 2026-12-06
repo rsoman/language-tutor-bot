@@ -68,14 +68,40 @@ class Finding:
         return finding
 
 
+# Expected types per field. bool is checked before int because True is also an int in Python.
+FIELD_TYPES: dict[str, tuple[type, ...]] = {
+    "id": (str,),
+    "step": (str,),
+    "round": (int,),
+    "blocking": (bool,),
+    "confidence": (str,),
+    "rule": (str, type(None)),
+    "file": (str, type(None)),
+    "line_start": (int, type(None)),
+    "line_end": (int, type(None)),
+    "evidence": (str,),
+    "bug": (bool,),
+    "security": (bool,),
+    "repro": (str, type(None)),
+    "status": (str,),
+    "reply": (str,),
+    "note": (str,),
+}
+
+
 def _check_types(finding: Finding) -> None:
+    for name, allowed in FIELD_TYPES.items():
+        value: object = getattr(finding, name)
+        wrong_bool = isinstance(value, bool) and bool not in allowed
+        if wrong_bool or not isinstance(value, allowed):
+            raise LedgerError(f"Finding field {name} has the wrong type: {value!r}")
     if not re.fullmatch(r"[RTQ]\d+", finding.id):
         raise LedgerError(f"Finding id must look like R1, T1 or Q1, got {finding.id!r}")
     if finding.confidence not in ("high", "low"):
         raise LedgerError(f"{finding.id}: confidence must be high or low")
     if finding.status not in (*MOVES, "deferred", "dismissed", "resolved"):
         raise LedgerError(f"{finding.id}: unknown status {finding.status!r}")
-    if not isinstance(finding.round, int) or finding.round < 1:  # pyright: ignore[reportUnnecessaryIsInstance]
+    if finding.round < 1:
         raise LedgerError(f"{finding.id}: round must be a whole number from 1")
 
 
