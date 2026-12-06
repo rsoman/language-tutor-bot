@@ -84,6 +84,20 @@ Two reviews by the lead engineer: one of the scenarios and tests against the ACs
 | `/walkthrough <pr>` | engineer | the final diff, spec, technical design | walkthrough PR comment and a learning file | `code-style.md` |
 | `/run <issue or pr>` | none (runs the steps) | PR state labels | whatever the next steps write | none |
 
+### How each role writes (owner, 2026-12-06)
+
+Each agent writes in the language of its role. Yardstick: clarity, correctness, consistency;
+quality over quantity. No padding, no repeating what another document already says.
+
+| Role | Output | Language |
+|---|---|---|
+| product-owner | issues, specs | Functional and plain: who, what, why, journeys, ACs. No code, file or library names unless the owner asks for one. |
+| designer | artboards, design notes | Visual terms from the design record. |
+| engineer | tests, technical design, PR text, walkthrough | Technical in tests, technical design and PRs. Walkthrough blends both: what each change does for the user (the AC), then how the code does it. |
+| lead-engineer, qa | findings, sign-off | Precise and short: rule or AC, file and line, evidence, fix. |
+
+Each agent file states its row. The reviewer flags padding and wrong-register text as non-blocking.
+
 ### Requirements intake (`/issue`, product owner)
 
 Requirements come from the owner through a GitHub issue. The product owner agent does not invent
@@ -175,7 +189,7 @@ owner does not write Gherkin.
    - fills in the PR template (spec, red evidence, coverage, checks), pushes, and marks the PR ready.
 5. `/walkthrough`, by the engineer, once review and QA are clean: explains each change for a
    newcomer, mapping concepts to TypeScript where it helps, and posts it as a PR comment ending in
-   `<!-- vaikhari-walkthrough v1 head=<sha> -->`, plus a copy in the owner's learning folder
+   `<!-- harness-walkthrough v1 project=<id> head=<sha> -->`, plus a copy in the owner's learning folder
    (outside git). **Hard gate (owner, 2026-12-06):** a CI check on `owner:ai` PRs fails unless a
    walkthrough comment names the PR's current head commit, so any push after the walkthrough needs
    a fresh one. `/run` runs `/walkthrough` before setting `ai:ready-to-merge`. The check blocks the
@@ -191,7 +205,7 @@ Today's `review` skill, plus:
 - the AC-to-scenario check is done once, in `/review-tests`; the final review checks the code and
   confirms the test guard passed,
 - each finding gets an id `R1`, `R2`... and file-specific ones are inline comments,
-- the summary ends with `<!-- vaikhari-review v1 blocking=<n> nonblocking=<m> -->`,
+- the summary ends with `<!-- harness-review v1 project=<id> blocking=<n> nonblocking=<m> -->`,
 - it checks the code against the spec's technical design and the ADRs, and asks whether a clearly
   simpler design exists: breaking an ADR is blocking, a simpler design is a non-blocking suggestion,
 - each finding carries a confidence, `high` or `low`; a `low` finding is always non-blocking,
@@ -214,7 +228,7 @@ file. Details (owner, 2026-12-06):
   About 10 per new endpoint or screen, most likely failures first, in throwaway scripts that are
   never committed. Every finding includes the exact repro.
 - **Report:** findings `Q1`, `Q2`... with a confidence each (a `low` one is never blocking), at most 5
-  non-blocking, ending with `<!-- vaikhari-qa v1 blocking=<n> nonblocking=<m> -->`.
+  non-blocking, ending with `<!-- harness-qa v1 project=<id> blocking=<n> nonblocking=<m> -->`.
 - **Round 2 and later:** all suites again (cheap, no LLM), probes only where the fixes changed code.
 
 ### Triage and the feedback loop
@@ -246,7 +260,7 @@ them afterwards (the hook blocks `harness/`).
 1. **Finding ledger.** One record per finding: id, step, round, severity, confidence, rule cited,
    file and line, evidence, status (`open`, `accepted`, `deferred`, `disputed`, `upheld`,
    `dismissed`, `resolved`), and the engineer's reply. Stored as one JSON block in a single PR
-   comment (`<!-- vaikhari-ledger v1 ... -->`) that only the harness edits, so it needs no new
+   comment (`<!-- harness-ledger v1 project=<id> ... -->`) that only the harness edits, so it needs no new
    storage. Agents read and change it only through `uv run harness-ledger` subcommands, which
    validate every change against a schema and the allowed status moves.
 2. **Evidence check.** Reviewer and QA agents hand their findings to the harness as JSON, not as
@@ -269,10 +283,18 @@ stops, and downgrades.
 ### Design (designer, only for specs that change screens)
 
 After gate 1, the designer adds or updates artboards in the existing claude.ai design canvas (owner's
-choice, 2026-12-05: it stays interactive there), one per screen state the ACs name, at the three
-D0004 breakpoints. It records the canvas link and the approved version id in the spec, so later
-canvas edits cannot silently change what was approved. Its rules come from a visual-language record
-in `docs/design/` (palette, fonts, spacing, card types, layout), extracted from the canvas once.
+choice, 2026-12-05: it stays interactive there). It records the canvas link and the approved version
+id in the spec, so later canvas edits cannot silently change what was approved. Owner's decisions
+(2026-12-06):
+
+- **Visual language first.** Before the designer's first run, Claude extracts a visual-language
+  record from the canvas (`docs/design/D0005`: palette, fonts, spacing, card types, layout) and the
+  owner approves it. The designer works only from it and adds no new token without a change to
+  that record.
+- **States.** One artboard per state: default, loading, empty, error, plus any state an AC names.
+  Mobile and desktop for every state; tablet only where the layout differs.
+- **Revisions.** The owner comments on artboards in the canvas; `/design` revises. No round cap,
+  because the owner is in every round.
 
 Because the canvas lives on claude.ai and is private, agents in GitHub Actions cannot open it. So
 `/design` and `/design-check` run in a Claude session (the owner's Claude Code, or a cloud project
@@ -348,6 +370,19 @@ that no AC covers, and `bug` on bug issues and their PRs.
 Ownership comes from labels because every commit and PR is under the owner's account, so the
 author field cannot tell AI work from his.
 
+### Project data (owner, 2026-12-06)
+
+The harness must not be tied to one project. Its code in `harness/` names none. Everything that
+belongs to a project lives in that project's repository under `.harness/`:
+
+- `.harness/project.toml`: project id (`vaikhari`), repository, owner variable, owner-only paths,
+  model and turn caps.
+- `.harness/metrics/prs.csv`: this project's metrics only.
+- Every marker the harness writes (run record, review, QA, walkthrough, ledger) starts with
+  `harness-` and carries `project=<id>`; the scripts ignore markers of another project.
+
+Moving the harness to its own repository later moves `harness/` only; each project keeps `.harness/`.
+
 ### Guardrails
 
 1. **Hooks (local and CI).** A `PreToolUse` hook script reads the agent's role from
@@ -359,10 +394,10 @@ author field cannot tell AI work from his.
    | designer | nothing tracked (it edits the claude.ai canvas and the spec's design line only) |
    | engineer | `backend/`, `frontend/` (feature files live in their test folders), except owner-only paths |
    | lead-engineer, qa | nothing tracked (comments only; qa may write under the system temp folder) |
-   | all roles | never `harness/`, `metrics/`, `.github/`, `.githooks/`, `.claude/`, `CLAUDE.md`, `docs/conventions/`, `docs/adr/`, `.env*` |
+   | all roles | never `harness/`, `.harness/`, `.github/`, `.githooks/`, `.claude/`, `CLAUDE.md`, `docs/conventions/`, `docs/adr/`, `.env*` |
 
-   No agent role may write `harness/`, which holds the hook, the test guard and the owner-only path
-   list (`harness/guardrails.toml`), so no agent can loosen its own limits. Harness changes are made
+   No agent role may write `harness/` (the hook and the test guard) or `.harness/` (the project's
+   owner-only paths and caps), so no agent can loosen its own limits. Harness changes are made
    in ordinary sessions (no `HARNESS_ROLE`) and reviewed by the owner like any PR. The hook also
    checks Bash commands for writes into forbidden paths (redirects, `mv`, `cp`, `rm`, `sed -i`,
    `git checkout --`) on a best-effort basis; CI's test guard and the owner's review are the backstop.
@@ -396,7 +431,7 @@ Every step run through the `harness-step` wrapper or the workflow leaves one run
 `/bug` triage):
 
 ```
-<!-- vaikhari-run v1 role=<role> step=<step> round=<n> harness=<hash> turns=<n> duration_s=<n> in=<n> out=<n> cache_read=<n> cache_write=<n> est_usd=<x.xxxx> outcome=ok|stuck|refused -->
+<!-- harness-run v1 project=<id> role=<role> step=<step> round=<n> harness=<hash> turns=<n> duration_s=<n> in=<n> out=<n> cache_read=<n> cache_write=<n> est_usd=<x.xxxx> outcome=ok|stuck|refused -->
 ```
 
 - **Where the numbers come from.** Claude Code ends every non-interactive run with a result message
@@ -416,7 +451,7 @@ Every step run through the `harness-step` wrapper or the workflow leaves one run
   the `/bug` reproduction check) must therefore run through the wrapper or the workflow, or the
   test guard fails the PR (AC62).
 - **`harness`** is a short hash of the harness configuration that ran: the files under
-  `.claude/agents/`, `.claude/skills/`, `.claude/settings.json` and `harness/guardrails.toml`, plus
+  `.claude/agents/`, `.claude/skills/`, `.claude/settings.json` and `.harness/project.toml`, plus
   the model and turn cap. It lets before-and-after comparisons tell which version produced which
   numbers.
 - **`round`** is 1 for a step's first run on a PR and goes up by one each time the same step runs
@@ -433,9 +468,9 @@ later dismissed, which the script reports as a count next to the token totals.
 A small Python project in `harness/` with three commands, `harness-metrics` (below),
 `harness-step` (the run wrapper above) and `harness-ledger` (the finding ledger), plus the hook,
 test guard, evidence check and oscillation logic (its own `pyproject.toml`; uv, pytest, pytest-bdd, httpx,
-ruff, pyright; no new tech). Command: `uv run harness-metrics --repo rsoman/language-tutor-bot`.
+ruff, pyright; no new tech). Command: `uv run harness-metrics` (repository and paths come from `.harness/project.toml`).
 It reads `GITHUB_TOKEN` from the environment (for example `GITHUB_TOKEN=$(gh auth token)`), reads all
-pull requests through the GitHub REST API, and writes `metrics/prs.csv` at the repository root, one
+pull requests through the GitHub REST API, and writes `.harness/metrics/prs.csv`, one
 row per PR, sorted by number, replacing the old file only when the whole run succeeds. The owner
 runs it weekly and commits the CSV. A CI job runs the harness tests on PRs that touch `harness/`.
 
@@ -582,7 +617,7 @@ The engineer turns these into Gherkin at build time.
   automation workflow sets `HARNESS_ROLE` on every agent job and fails the job before Claude starts
   if it is empty.
 - **AC57** With an unknown `HARNESS_ROLE`, the hook blocks every write.
-- **AC58** With any `HARNESS_ROLE`, a write to `harness/` or `metrics/` is blocked.
+- **AC58** With any `HARNESS_ROLE`, a write to `harness/` or `.harness/` is blocked.
 - **AC59** If the hook cannot read its input or its config, it blocks (exit code 2) and says why.
 - **AC60** The test guard fails a PR when a frozen test or `.feature` file was changed or deleted
   after the freeze point, and passes when the owner commented `/allow-test-change` or nothing
@@ -654,7 +689,7 @@ Negative:
   unchanged.
 - **AC90** GitHub answers 429, or 403 with `x-ratelimit-remaining: 0`: exit code 1, the message says when
   the limit resets, the CSV is unchanged.
-- **AC91** A malformed summary line (`vaikhari-review v1 blocking=two`) is ignored: review_runs `0`,
+- **AC91** A malformed summary line (`harness-review v1 project=vaikhari blocking=two`) is ignored: review_runs `0`,
   blocking_first empty.
 - **AC92** A reaction or reply from anyone other than the owner does not judge a finding.
 - **AC93** A summary line from an account other than the bots and the owner is ignored.
@@ -686,13 +721,20 @@ Edge:
 
 ### Design (v1.1)
 
-- **AC106** `/design` adds an artboard per screen state the ACs name, at three breakpoints, and writes
-  the canvas link and version id into the spec.
+- **AC106** `/design` adds artboards for the default, loading, empty and error states and every state
+  the ACs name, at mobile and desktop (tablet only where the layout differs), and writes the canvas
+  link and version id into the spec.
 - **AC107** `/design` on a spec with no screen changes does nothing and says so.
 - **AC108** `/design-check` posts `Q` findings for differences, citing the artboard and breakpoint,
   and its QA summary line.
 - **AC109** The CI design checks fail a build with a hard-coded colour, horizontal overflow at any
   breakpoint, or an AC-named element missing.
+
+### Project data
+
+- **AC110** The harness scripts read the project id, repository, owner-only paths and caps from
+  `.harness/project.toml`; with that file missing they stop with a clear message and change nothing.
+- **AC111** Markers carrying another project's id are ignored by the metrics script and the ledger.
 
 ## Non-behavioural criteria
 
@@ -700,6 +742,8 @@ Edge:
 - [ ] At least 80% of changed lines in `harness/` covered.
 - [ ] Hook and test-guard logic live in `harness/` as tested Python; the hook entry is a thin wrapper.
 - [ ] Labels created once with `gh api`, slowly.
+- [ ] No project name, repository or login appears in `harness/` code; only in `.harness/`.
+- [ ] Each agent file states how its role writes (table above).
 
 ## Delivery
 
@@ -747,5 +791,14 @@ Edge:
 - The AC gate replaces the Gherkin gate for all work, the owner's included (owner, 2026-12-05).
 - Designer agent; designs stay in the claude.ai canvas; separate design gate; rubric drafted by
   Claude in a Q&A and approved by the owner (owner, 2026-12-05).
+- Claude builds the ledger, evidence check and oscillation scripts and walks the owner through
+  them (owner, 2026-12-06).
+- Project data stays per project in `.harness/`; the harness code names no project (owner,
+  2026-12-06).
+- Design: visual-language record approved first; default, loading, empty, error and AC-named
+  states; mobile and desktop, tablet only if different; owner comments in the canvas, no round cap;
+  no new tokens without a record change (owner, 2026-12-06).
+- Each role writes in its own register; clarity, correctness, consistency; quality over quantity
+  (owner, 2026-12-06).
 - ADR 0006 records the harness design so it can be revisited as the process evolves (owner,
   2026-12-05). No new tech: Claude Code agents, skills and hooks are features of a tool in use.
