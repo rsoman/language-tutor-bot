@@ -70,6 +70,7 @@ JUDGEMENT = re.compile(r"\A\s*(valid|invalid)\s+([RQ]\d+)\b")
 ESCAPED = re.compile(r"Defect from #(\d+)")
 BOTS = frozenset({"claude[bot]", "github-actions[bot]"})
 RECURRING_PRS = 3
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
 
 
 class MetricsError(Exception):
@@ -131,7 +132,7 @@ def build_row(pr: PrRecord, *, project: str, owner: str, escaped: dict[int, int]
     records = [m for _, m in _markers_with_comment(trusted_comments, "run", project)]
     row: dict[str, str] = {
         "number": str(pr.number),
-        "title": pr.title,
+        "title": _plain_text(pr.title),
         "state": pr.state,
         "owner": _owner(pr),
         "created_at": pr.created_at,
@@ -210,6 +211,11 @@ def _lead_time(pr: PrRecord) -> str:
         return ""
     hours = (_time(pr.merged_at) - _time(pr.created_at)).total_seconds() / 3600
     return f"{hours:.1f}"
+
+
+def _plain_text(text: str) -> str:
+    """Anyone who opens a PR sets its title: keep spreadsheets from reading it as a formula."""
+    return f"'{text}" if text.startswith(FORMULA_STARTS) else text
 
 
 def _first(markers: list[Marker], name: str) -> str:
