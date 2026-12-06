@@ -22,6 +22,9 @@ uv run pytest --cov=harness
 | `hook.py` | `harness-hook`: the PreToolUse hook entry; exits 0 or 2, never 1 | AC29 |
 | `testguard.py` | `harness-test-guard`: frozen tests may not change after the freeze point | AC12 |
 | `markers.py` | Reads `<!-- harness-<kind> v1 project=<id> ... -->` markers | AC35 |
+| `ledger.py` | The finding ledger: schema, allowed status moves, one PR comment per project | AC20, AC22 |
+| `evidence.py` | Downgrades blocking findings that lack evidence | AC16, AC19 |
+| `loopstop.py` | Regression proof for bug fixes, reverted fixes, recurring findings | AC20, AC21 |
 
 The hook runs through `.claude/hooks/guard.sh` (registered in `.claude/settings.json`) only when
 `HARNESS_ROLE` is set, so the owner's own sessions are never blocked.

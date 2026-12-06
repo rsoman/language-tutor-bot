@@ -111,9 +111,7 @@ def no_ledger_comment() -> FakeComments:
     return FakeComments({1: "Looks good to me."})
 
 
-@given(
-    parsers.parse('a PR with a ledger comment of project "{other}"'), target_fixture="comments"
-)
+@given(parsers.parse('a PR with a ledger comment of project "{other}"'), target_fixture="comments")
 def other_project_comment(state: dict[str, object], other: str) -> FakeComments:
     return FakeComments({1: Ledger().to_comment(other)})
 

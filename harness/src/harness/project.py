@@ -7,13 +7,22 @@ protected paths, role areas and turn caps) comes from this file in that project'
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 SETTINGS_FILE = Path(".harness") / "project.toml"
 
 
 class ProjectConfigError(Exception):
     """The project's settings are missing or invalid."""
+
+
+@dataclass(frozen=True)
+class Runner:
+    """How to run one test file under prefix: command runs in cwd, {path} is relative to cwd."""
+
+    prefix: str
+    cwd: str
+    command: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -28,6 +37,7 @@ class Project:
     tests: tuple[str, ...]
     role_writes: dict[str, tuple[str, ...]]
     caps: dict[str, int]
+    runners: tuple[Runner, ...] = ()
 
 
 def load_project(root: Path) -> Project:
@@ -43,9 +53,6 @@ def load_project(root: Path) -> Project:
     project = _table(data, "project")
     paths = _table(data, "paths")
     roles = _table(data, "roles")
-    caps = data.get("caps", {})
-    if not isinstance(caps, dict):
-        raise ProjectConfigError("[caps] must be a table of step = number.")
 
     return Project(
         root=root,
@@ -57,7 +64,8 @@ def load_project(root: Path) -> Project:
         owner_only=_texts(paths, "owner_only"),
         tests=_texts(paths, "tests"),
         role_writes={name: _texts(_table(roles, name), "write") for name in roles},
-        caps={str(step): int(turns) for step, turns in caps.items()},  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+        caps=_caps(data.get("caps", {})),
+        runners=_runners(data.get("runners", [])),  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
     )
 
 
@@ -86,3 +94,28 @@ def _texts(table: dict[str, Any], key: str) -> tuple[str, ...]:
         else:
             return tuple(items)
     raise ProjectConfigError(f"{key} must be a list of strings in {SETTINGS_FILE.as_posix()}.")
+
+
+def _runners(value: object) -> tuple[Runner, ...]:
+    if not isinstance(value, list):
+        raise ProjectConfigError("[[runners]] must be a list of tables.")
+    runners: list[Runner] = []
+    for item in cast(list[object], value):
+        if not isinstance(item, dict):
+            raise ProjectConfigError("Each [[runners]] entry must be a table.")
+        table = cast(dict[str, Any], item)
+        runners.append(
+            Runner(_text(table, "prefix"), _text(table, "cwd"), _texts(table, "command"))
+        )
+    return tuple(runners)
+
+
+def _caps(value: object) -> dict[str, int]:
+    if not isinstance(value, dict):
+        raise ProjectConfigError("[caps] must be a table of step = number.")
+    caps: dict[str, int] = {}
+    for step, turns in cast(dict[str, object], value).items():
+        if not isinstance(turns, int):
+            raise ProjectConfigError(f"[caps] {step} must be a whole number.")
+        caps[step] = turns
+    return caps

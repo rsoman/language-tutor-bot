@@ -74,8 +74,18 @@ def regression_fails(result: CheckResult, text: str) -> None:
 @given(parsers.parse('a ledger with an accepted bug finding "{finding_id}"'))
 def accepted_bug(state: dict[str, object], finding_id: str) -> None:
     bug = Finding(
-        id=finding_id, step="qa", round=1, blocking=True, confidence="high", rule="AC3",
-        file="app.py", line_start=1, line_end=1, evidence="crash", bug=True, repro="call f('')",
+        id=finding_id,
+        step="qa",
+        round=1,
+        blocking=True,
+        confidence="high",
+        rule="AC3",
+        file="app.py",
+        line_start=1,
+        line_end=1,
+        evidence="crash",
+        bug=True,
+        repro="call f('')",
     )
     state["ledger"] = Ledger().add(bug).move(finding_id, "accepted")
 
@@ -142,8 +152,16 @@ def resolved_finding(
     state: dict[str, object], finding_id: str, rule: str, file: str, start: int, end: int
 ) -> None:
     old = Finding(
-        id=finding_id, step="review", round=1, blocking=True, confidence="high", rule=rule,
-        file=file, line_start=start, line_end=end, evidence="example",
+        id=finding_id,
+        step="review",
+        round=1,
+        blocking=True,
+        confidence="high",
+        rule=rule,
+        file=file,
+        line_start=start,
+        line_end=end,
+        evidence="example",
     )
     state["ledger"] = Ledger().add(old).move(finding_id, "accepted").move(finding_id, "resolved")
 
@@ -153,8 +171,16 @@ def new_finding_checked(state: dict[str, object], rule: str, file: str, line: in
     ledger = state["ledger"]
     assert isinstance(ledger, Ledger)
     new = Finding(
-        id="R5", step="review", round=2, blocking=True, confidence="high", rule=rule,
-        file=file, line_start=line, line_end=line, evidence="example",
+        id="R5",
+        step="review",
+        round=2,
+        blocking=True,
+        confidence="high",
+        rule=rule,
+        file=file,
+        line_start=line,
+        line_end=line,
+        evidence="example",
     )
     state["stop"] = matches_resolved(ledger, new)
 

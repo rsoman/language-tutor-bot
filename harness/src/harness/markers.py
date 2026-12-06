@@ -56,4 +56,6 @@ def _typed(pairs: dict[str, str], schema: dict[str, type]) -> dict[str, int | fl
 
 
 def read_ledger(text: str, *, project: str) -> Marker | None:
-    raise NotImplementedError
+    """The ledger marker of this project in the text, if there is one."""
+    markers = read_markers(text, kind="ledger", project=project)
+    return markers[0] if markers else None

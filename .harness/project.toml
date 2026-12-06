@@ -66,3 +66,15 @@ review = 30
 qa = 40
 triage = 40
 fix = 40
+
+# How to run one test file, for the regression check on bug fixes (plan check C69).
+# {path} is the test file's path relative to cwd.
+[[runners]]
+prefix = "backend/tests/"
+cwd = "backend"
+command = ["uv", "run", "pytest", "{path}"]
+
+[[runners]]
+prefix = "frontend/src/"
+cwd = "frontend"
+command = ["pnpm", "exec", "vitest", "run", "{path}"]

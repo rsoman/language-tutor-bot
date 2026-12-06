@@ -92,7 +92,9 @@ def with_rule(rule: str) -> Finding:
 
 
 @given(parsers.parse('the fixes changed "{file}" lines {start:d} to {end:d}'))
-def fixes_changed(changed: dict[str, list[tuple[int, int]]], file: str, start: int, end: int) -> None:
+def fixes_changed(
+    changed: dict[str, list[tuple[int, int]]], file: str, start: int, end: int
+) -> None:
     changed.setdefault(file, []).append((start, end))
 
 
