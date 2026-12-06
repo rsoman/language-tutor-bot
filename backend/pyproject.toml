@@ -7,12 +7,13 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.54.0",
     "pydantic-settings>=2.6",
+    "pyjwt[crypto]>=2.15.1",
+    "httpx>=0.28.1",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.3",
-    "httpx>=0.28",
     "ruff>=0.8",
     "pyright>=1.1.390",
     "pytest-bdd>=9.0.1",
