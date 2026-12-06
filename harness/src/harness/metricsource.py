@@ -1,7 +1,7 @@
 """Reads what harness-metrics needs from GitHub (plan "Metrics script").
 
 Per PR: the PR itself (for additions and deletions), its comments, its commits, the check runs on
-its first commit, and its spec. About five requests per PR, all reads.
+the first commit CI ran on, and its spec. About five requests per PR, all reads.
 """
 
 import re
@@ -46,9 +46,17 @@ class GitHubMetricsSource:
             deletions=int(detail.get("deletions") or 0),
             comments=tuple(self._client.comments(number)),
             commit_dates=tuple(_commit_date(commit) for commit in commits),
-            first_commit_checks=self._checks(str(commits[0]["sha"])) if commits else (),
+            first_commit_checks=self._first_checks(commits),
             spec_text=self._spec(number, item),
         )
+
+    def _first_checks(self, commits: list[dict[str, Any]]) -> tuple[str | None, ...]:
+        """Checks of the first commit CI ran on. Commits pushed before the PR opened have none."""
+        for commit in commits:
+            checks = self._checks(str(commit["sha"]))
+            if checks:
+                return checks
+        return ()
 
     def _checks(self, sha: str) -> tuple[str | None, ...]:
         conclusions: list[str | None] = []

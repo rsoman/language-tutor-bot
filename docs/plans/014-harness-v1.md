@@ -514,7 +514,8 @@ upheld it, **invalid** if the owner dismissed it, and otherwise from the owner's
 Reactions are not used: findings live in one ledger comment, so a reaction cannot point at one
 finding. `findings_rejected` counts findings that went to dispute. The run needs the owner's login
 (`HARNESS_OWNER`) and stops without it. `ac_count` is empty when the spec defines no `**ACn**`
-items; `ci_first_pass` is empty while a check on the first commit still runs; rework commits are
+items; "first commit" means the first commit CI ran on (commits pushed before the PR opened have no
+checks); `ci_first_pass` is empty while one of its checks still runs; rework commits are
 counted by committer date. The ratchet list leaves out dismissed findings. Summary lines are recognised only when they come from `claude[bot]` or
 `github-actions[bot]`, or, for steps run by hand, from the owner's account. Rates (precision, miss
 rate, first-pass rate) are computed later by the dashboard, not stored.
