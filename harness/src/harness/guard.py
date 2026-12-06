@@ -51,8 +51,10 @@ ROLE_VARIABLE = "HARNESS_ROLE"
 INTERPRETERS = {"python", "python3", "bash", "sh", "zsh", "node", "perl", "ruby"}
 # Command separators: && || ; | & and newlines, except the & and | inside >&, >| and &>.
 SEGMENT = re.compile(r"&&|\|\||;|(?<![>&])\||(?<!>)&(?!>)|\n")
-# # Merge calls through the API, wherever they appear in a command (GraphQL or REST).
+# Merge calls through the API, wherever they appear in a command (GraphQL or REST).
 MERGE_API = re.compile(r"pulls/[^/\s]+/merge\b|auto_?merge|mergepullrequest", re.IGNORECASE)
+# git push options that push every branch, main included, without naming it.
+ALL_BRANCHES = {"--all", "--mirror"}
 EXPANSION = re.compile(r"[$*?\[~{]")
 # Command substitution runs a hidden command anywhere in a line: always blocked.
 SUBSTITUTION = re.compile(r"\$\(|`")
@@ -155,12 +157,12 @@ def _merges(words: list[str]) -> bool:
         return "pr" in words and "merge" in words[words.index("pr") + 1 :]
     if program == "git" and "push" in words:
         refs = words[words.index("push") + 1 :]
-        return any(_names_main(ref) for ref in refs)
+        return any(ref in ALL_BRANCHES or _names_main(ref) for ref in refs)
     return False
 
 
 def _names_main(ref: str) -> bool:
-    target = ref.lstrip("+").rsplit(":", 1)[-1].removeprefix("refs/heads/")
+    target = ref.lstrip("+").rsplit(":", 1)[-1].removeprefix("refs/").removeprefix("heads/")
     return target == "main"
 
 
