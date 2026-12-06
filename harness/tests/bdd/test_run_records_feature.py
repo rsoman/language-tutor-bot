@@ -14,6 +14,7 @@ from harness.step import run_step
 from tests.fakes import BOT, FakeGitHub
 
 scenarios("run_records.feature")
+scenarios("gates.feature")
 
 TRUSTED = frozenset({BOT, "the-owner"})
 
@@ -234,6 +235,11 @@ def no_freeze(github: FakeGitHub) -> None:
 @then("the command fails")
 def command_fails(state: dict[str, object]) -> None:
     assert state["exit"] != 0
+
+
+@then(parsers.parse('the refusal mentions "{text}"'))
+def refusal_mentions(capsys: pytest.CaptureFixture[str], text: str) -> None:
+    assert text in capsys.readouterr().err
 
 
 @then("Claude did not run")
