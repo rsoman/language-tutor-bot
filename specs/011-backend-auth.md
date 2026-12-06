@@ -3,7 +3,9 @@
 - **Status:** draft
 - **Owner:** hand-written by Ravi (all backend code: settings, the auth adapter, the current-user
   dependency, the `User` model, `GET /me`, the route protection). Claude writes the tests from the
-  scenarios below (owner's decision, 2026-11-29).
+  scenarios below (owner's decision, 2026-11-29). Changed on 2026-12-05 (owner's decision): Ravi
+  wrote the settings, the models and a first key set cache; Claude finished the cache and wrote
+  the rest (token check, route protection, `GET /me`), with a code walkthrough for Ravi's review.
 - **Phase:** 1
 - **Builds on:** ADR 0003 (Neon Auth), ADR 0005 (public stubs until auth). Specs 003 to 006 are on
   main with their 501 stubs. The login screens are spec 012.
@@ -49,6 +51,11 @@ ADR 0003's same-origin rule still holds: it keeps Neon Auth's own cookies workin
   environment, where tests supply a fake key set.
 - Issuer and audience are derived from it (its origin), not configured separately, so they cannot
   drift apart.
+- The app also refuses to start if the URL is not a usable `https://` URL with a host, so a typo
+  fails at start-up instead of turning every sign-in into a puzzling 401. Plain `http://` is
+  accepted only for `localhost` and `127.0.0.1` (local tools); anywhere else the keys could be
+  swapped in transit. Reachability is not checked at start-up: a Neon outage must not stop the
+  app from starting (owner, 2026-12-06).
 
 ## Token check (the auth adapter)
 
@@ -74,8 +81,13 @@ Key set handling:
   we know.
 - The cached set has a maximum age of 1 hour. The first request after that refreshes it, so a key
   Neon retires or revokes stops being trusted within the hour. If the refresh fails, the cached keys
-  stay in use, so a Neon outage does not sign everyone out.
-- If the key set cannot be fetched and none is cached: 503.
+  stay in use, so a Neon outage does not sign everyone out. While the refresh keeps failing, it is
+  retried at most once per 60 seconds, so an outage does not make every request wait for a fetch
+  that times out (owner, 2026-12-06).
+- If the key set cannot be fetched and none is cached: 503. After a failed first fetch, the next
+  attempt waits at least 10 seconds; requests in between get the 503 at once instead of queuing
+  behind fetches that time out. Short, so a brief blip at start-up costs at most 10 seconds of
+  503s (owner, 2026-12-06).
 
 The adapter sits behind a `Protocol` (architecture.md: auth is something we may swap, ADR 0003's
 Cognito fallback). Tests replace it, or its key-set source, through a FastAPI dependency override,
@@ -105,6 +117,11 @@ answer 501 once signed in, so the frontend contract does not change:
 
 A route added later is protected unless someone adds it to the public list, which needs a reason in
 its spec.
+
+FastAPI's API docs (`/docs`, `/redoc`, `/openapi.json`) are served only in the `local` and `test`
+environments; elsewhere they answer 404. They sit outside the sign-in check, and a browser cannot
+send a token when it opens `/docs`, so switching them off is how they stay private. The frontend's
+types are generated from the app's schema in code (ADR 0004), not from the URL (owner, 2026-12-06).
 
 ### Failure answers
 
@@ -263,6 +280,14 @@ Feature: Backend auth
     Then the response status is 503
     And the response says "Sign-in check unavailable"
 
+  Scenario: Before any key is cached, a failed fetch is retried at most every 10 seconds
+    Given the auth service cannot be reached
+    And the backend has no cached keys
+    And the learner has a valid token
+    When the learner calls GET /me 5 times within 5 seconds
+    Then every response status is 503
+    And the backend tried to fetch the keys once
+
   Scenario: Without a token, bad input still gets 401 and not 422
     Given the learner has no token
     When the learner calls POST /conversations with an unsupported language
@@ -318,6 +343,14 @@ Feature: Backend auth
     And the learner has a valid token
     When the learner calls GET /me
     Then the response status is 401
+
+  Scenario: While the auth service is down, old keys are retried at most once a minute
+    Given the backend cached its keys more than an hour ago
+    And the auth service cannot be reached
+    And the learner has a valid token
+    When the learner calls GET /me 5 times within a minute
+    Then every response status is 200
+    And the backend fetched the keys again at most once
 
   Scenario: A new route is protected unless it is on the public list
     Given the app has a route that is not on the public list
