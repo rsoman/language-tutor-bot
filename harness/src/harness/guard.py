@@ -49,11 +49,12 @@ READ_ONLY = {
 # An agent that could change or drop this variable could leave its role (and the guard).
 ROLE_VARIABLE = "HARNESS_ROLE"
 INTERPRETERS = {"python", "python3", "bash", "sh", "zsh", "node", "perl", "ruby"}
-# Command separators: && || ; | & and newlines. A single & also starts a background command.
-SEGMENT = re.compile(r"&&|\|\||;|\||&|\n")
+# Command separators: && || ; | & and newlines, except the & and | inside >&, >| and &>.
+SEGMENT = re.compile(r"&&|\|\||;|(?<![>&])\||(?<!>)&(?!>)|\n")
 # Command substitution runs a hidden command anywhere in a line: always blocked.
 SUBSTITUTION = re.compile(r"\$\(|`")
-REDIRECT = re.compile(r"(?:^|[^<0-9&])\d*>>?\s*('[^']*'|\"[^\"]*\"|[^\s;&|]+)")
+# Redirects: >, >>, 2>, >&, >|, &>, &>>. The & and | inside them are not separators (SEGMENT).
+REDIRECT = re.compile(r"(?:^|[^<0-9&>])(?:&>>?|\d*>>?[&|]?)\s*('[^']*'|\"[^\"]*\"|[^\s;&|]+)")
 
 
 @dataclass(frozen=True)
