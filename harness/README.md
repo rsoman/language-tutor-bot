@@ -25,6 +25,17 @@ uv run pytest --cov=harness
 | `ledger.py` | The finding ledger: schema, allowed status moves, one PR comment per project | AC20, AC22 |
 | `evidence.py` | Downgrades blocking findings that lack evidence | AC16, AC19 |
 | `loopstop.py` | Regression proof for bug fixes, reverted fixes, recurring findings | AC20, AC21 |
+| `github.py` | Small GitHub REST client (paged reads, plain errors for 401 and rate limits) | AC33 |
+| `runrecord.py` | Builds and reads run records; the harness version hash | AC31 |
+| `step.py` | `harness-step <step> <pr>`: runs a step with its role, posts the run record | AC31 |
+| `ledgercli.py` | `harness-ledger show/add/move`: the only way agents change the ledger | AC19 to AC22 |
+
+## Run a step by hand
+
+```bash
+export GITHUB_TOKEN=$(gh auth token) HARNESS_OWNER=<your login>
+uv run --project harness harness-step review 42
+```
 
 The hook runs through `.claude/hooks/guard.sh` (registered in `.claude/settings.json`) only when
 `HARNESS_ROLE` is set, so the owner's own sessions are never blocked.

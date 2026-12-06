@@ -53,6 +53,30 @@ jobs:
       - name: Test
         run: uv run pytest --cov=harness --cov-fail-under=80
 
+  test-guard:
+    # Frozen tests may not change after the test review (spec 014 AC12). Only guards PRs labelled
+    # owner:ai; the freeze point and /allow-test-change come from the PR's comments.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Test guard
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HARNESS_OWNER: ${{ vars.HARNESS_OWNER }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: uv run --project harness harness-test-guard --pr "$PR_NUMBER" --base "$BASE_SHA"
+
   secrets:
     runs-on: ubuntu-latest
     steps:

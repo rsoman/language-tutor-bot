@@ -46,6 +46,8 @@ READ_ONLY = {
     "pwd",
 }
 # Programs that run inline code given with -c or -e.
+# An agent that could change or drop this variable could leave its role (and the guard).
+ROLE_VARIABLE = "HARNESS_ROLE"
 INTERPRETERS = {"python", "python3", "bash", "sh", "zsh", "node", "perl", "ruby"}
 # Command separators: && || ; | & and newlines, except the & and | inside >&, >| and &>.
 SEGMENT = re.compile(r"&&|\|\||;|(?<![>&])\||(?<!>)&(?!>)|\n")
@@ -112,10 +114,13 @@ def _check_command(role: str, command: str, project: Project) -> Decision:
     - command substitution, $(...) or backticks, is always blocked;
     - read-only commands (cat, grep, ls...) and the harness's own commands may name
       protected paths, but may not redirect output into them;
-    - any other command is blocked if any of its words points into a protected path.
+    - any other command is blocked if any of its words points into a protected path;
+    - no command may mention HARNESS_ROLE, so an agent cannot drop its own role.
     """
     if role not in project.role_writes:
         return Decision(False, f"Unknown role '{role}': commands are blocked.")
+    if ROLE_VARIABLE in command:
+        return Decision(False, f"Commands may not touch {ROLE_VARIABLE}: the role is fixed.")
     if SUBSTITUTION.search(command):
         return Decision(False, "Command substitution ($(...) or backticks) is blocked.")
     cwd = project.root
