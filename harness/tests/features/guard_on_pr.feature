@@ -57,3 +57,16 @@ Feature: The test guard finds the freeze point on the PR
     And "the-owner" commented "/allow-protected-change"
     When the test guard checks PR 7
     Then the test guard passes
+
+  @AC12
+  Scenario: C62 Any commit other than scenarios or red tests counts as implementation
+    Given the engineer changed "backend/src/app/words.py" in an "Update words lookup" commit
+    When the test guard checks PR 7
+    Then the test guard fails
+    And the guard message mentions "no freeze point"
+
+  @AC12
+  Scenario: C62 Scenario and red commits alone need no freeze point yet
+    Given the engineer changed "backend/tests/test_lookup.py" in an "Red: lookup" commit
+    When the test guard checks PR 7
+    Then the test guard passes
