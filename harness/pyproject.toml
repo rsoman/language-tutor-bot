@@ -3,11 +3,15 @@ name = "harness"
 version = "0.1.0"
 description = "AI delivery harness: guardrails, finding ledger, run records and metrics (spec 014)."
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "httpx>=0.28",
+]
 
 [project.scripts]
 harness-hook = "harness.hook:main"
 harness-test-guard = "harness.testguard:main"
+harness-step = "harness.step:main"
+harness-ledger = "harness.ledgercli:main"
 
 [dependency-groups]
 dev = [

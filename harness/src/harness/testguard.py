@@ -12,6 +12,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from harness.github import GitHub
 from harness.paths import matches
 from harness.project import Project, ProjectConfigError, load_project
 
@@ -65,6 +66,19 @@ def _only_additions(repo: Path, freeze: str, head: str, path: str) -> bool:
     out = _git(repo, "diff", "--numstat", f"{freeze}..{head}", "--", path)
     added, deleted, _ = out.split("\t", 2)
     return deleted == "0" and added != "0"
+
+
+def check_pr(
+    repo: Path,
+    project: Project,
+    github: "GitHub",
+    *,
+    pr: int,
+    base: str,
+    owner: str,
+    trusted: frozenset[str],
+) -> GuardResult:
+    raise NotImplementedError
 
 
 def main() -> None:
