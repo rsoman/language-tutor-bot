@@ -292,7 +292,8 @@ id in the spec, so later canvas edits cannot silently change what was approved. 
   owner approves it. The designer works only from it and adds no new token without a change to
   that record.
 - **States.** One artboard per state: default, loading, empty, error, plus any state an AC names.
-  Mobile and desktop for every state; tablet only where the layout differs.
+  Mobile and desktop for every state; tablet only where the layout differs. This covers artboards
+  only: built screens, QA screenshots and CI checks still use all three D0004 breakpoints.
 - **Revisions.** The owner comments on artboards in the canvas; `/design` revises. No round cap,
   because the owner is in every round.
 
