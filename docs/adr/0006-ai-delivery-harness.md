@@ -1,6 +1,6 @@
 # 0006: AI delivery harness with role agents, human gates and enforced guardrails
 
-- **Status:** proposed
+- **Status:** proposed (merging PR #59 accepts it, including the narrowed owner-only list in `CLAUDE.md`)
 - **Date:** 2026-12-05
 - **Supersedes:** none
 

@@ -60,7 +60,7 @@ did: the owner reads ACs, designs, disputes and walkthroughs, not every line.
 
 ## Acceptance criteria
 
-Sources: owner decisions of 2026-12-05 and 2026-12-06 in this thread (see Decisions), ADR 0006.
+Sources: owner decisions of 2026-12-05 and 2026-12-06 recorded in PR #59 (see Decisions), ADR 0006.
 The technical plan breaks each AC into numbered checks.
 
 ### Requirements and spec
