@@ -17,6 +17,7 @@ from typing import Any, cast
 
 from harness.github import Comment, GitHub, GitHubClient, GitHubError
 from harness.ledger import Ledger
+from harness.owner import CLAUDE_FOOTER, is_owner_comment
 from harness.project import Project, ProjectConfigError, load_project
 from harness.redcheck import red_check
 from harness.runrecord import Usage, format_record, harness_hash, outcome_of, read_run_records
@@ -135,12 +136,11 @@ def _gate_refusal(
 ) -> str | None:
     """Why the step may not start yet, or None (AC8, AC12, AC24). Checked before Claude runs."""
     if step == "tests":
-        approvals = [c.author for c in comments if _is_command(c.body, "/approve-spec")]
-        if not any(author in owners for author in approvals):
+        approvals = [c for c in comments if _is_command(c.body, "/approve-spec")]
+        if not any(is_owner_comment(c, owner) for c in approvals for owner in owners):
             ignored = "".join(
-                f" (ignored /approve-spec from {author}: not the owner)"
-                for author in approvals
-                if author not in owners
+                f" (ignored /approve-spec from {c.author}: {_not_owner_reason(c)})"
+                for c in approvals
             )
             return f"Waiting for the owner's /approve-spec on PR {pr}.{ignored}"
     if step == "implement":
@@ -148,6 +148,10 @@ def _gate_refusal(
         if open_ids:
             return f"Blocking test findings still open: {', '.join(open_ids)}. Triage them first."
     return None
+
+
+def _not_owner_reason(comment: Comment) -> str:
+    return "posted by Claude" if CLAUDE_FOOTER.search(comment.body) else "not the owner"
 
 
 def _is_command(body: str, command: str) -> bool:

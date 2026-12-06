@@ -55,6 +55,11 @@ SEGMENT = re.compile(r"&&|\|\||;|(?<![>&])\||(?<!>)&(?!>)|\n")
 MERGE_API = re.compile(r"pulls/[^/\s]+/merge\b|auto_?merge|mergepullrequest", re.IGNORECASE)
 # git push options that push every branch, main included, without naming it.
 ALL_BRANCHES = {"--all", "--mirror"}
+# Owner commands (gates and finding judgements). A role may not post them (AC12, AC24).
+OWNER_COMMAND = re.compile(
+    r"(?<![\w/.-])/(?:approve-spec|approve-design|uphold|dismiss|allow-test-change"
+    r"|allow-protected-change)\b|\b(?:in)?valid\s+[RQ]\d+\b"
+)
 EXPANSION = re.compile(r"[$*?\[~{]")
 # Command substitution runs a hidden command anywhere in a line: always blocked.
 SUBSTITUTION = re.compile(r"\$\(|`")
@@ -121,12 +126,15 @@ def _check_command(role: str, command: str, project: Project) -> Decision:
       protected paths, but may not redirect output into them;
     - any other command is blocked if any of its words points into a protected path;
     - no command may mention HARNESS_ROLE, so an agent cannot drop its own role;
-    - no command may merge a PR or push to main (AC24).
+    - no command may merge a PR or push to main (AC24);
+    - no command may post an owner command such as /approve-spec (AC12).
     """
     if role not in project.role_writes:
         return Decision(False, f"Unknown role '{role}': commands are blocked.")
     if ROLE_VARIABLE in command:
         return Decision(False, f"Commands may not touch {ROLE_VARIABLE}: the role is fixed.")
+    if OWNER_COMMAND.search(command):
+        return Decision(False, "Owner commands are the owner's alone (AC12): blocked for roles.")
     if MERGE_API.search(command):
         return Decision(False, "Only the owner merges (AC24): merge API calls are blocked.")
     if SUBSTITUTION.search(command):

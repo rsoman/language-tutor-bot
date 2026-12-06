@@ -1,4 +1,4 @@
-"""Only the owner passes the human gates, even when Claude posts under the owner's login (AC12, AC24).
+"""Only the owner passes the human gates, even when Claude posts as the owner (AC12, AC24).
 
 In v1 manual runs Claude posts with the owner's token, so the login alone cannot tell them apart.
 Two best-effort checks close most of the gap: the guard stops a role from posting an owner
