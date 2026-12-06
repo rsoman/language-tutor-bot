@@ -1,6 +1,6 @@
 # 0005: Stub endpoints stay public until auth lands
 
-- **Status:** accepted (2026-11-28, PR #20)
+- **Status:** done (spec 011, 2026-12-05): every route now needs a token, the stubs stay 501 behind it
 - **Date:** 2026-11-28
 - **Supersedes:** none
 
