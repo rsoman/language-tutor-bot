@@ -62,6 +62,9 @@ def test_no_agent_skill_or_workflow_can_merge() -> None:
         "git -C . push origin main",
         "git -c user.name=x push origin main",
         "cd backend && git push origin HEAD:main",
+        "git push --all origin",
+        "git push --mirror origin",
+        "git push origin heads/main",
     ],
 )
 def test_the_guard_blocks_merging_for_every_role(example_repo: Path, command: str) -> None:
