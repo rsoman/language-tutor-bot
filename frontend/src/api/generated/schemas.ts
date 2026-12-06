@@ -7,6 +7,16 @@
 import * as zod from 'zod';
 
 /**
+ * Who is signed in.
+ * @summary Me
+ */
+export const MeMeGetResponse = zod.object({
+  "id": zod.string(),
+  "email": zod.union([zod.string(),zod.null()])
+}).describe('The response from GET /me, which is the same as the User model.')
+
+
+/**
  * Report that the app is up, and its environment.
  * @summary Health
  */

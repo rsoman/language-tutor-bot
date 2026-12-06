@@ -328,6 +328,22 @@ def calls_with_unknown_keys(world: AuthWorld) -> None:
         world.clock.advance(10)
 
 
+@when("the learner calls GET /me 5 times within a minute")
+def calls_me_five_times(world: AuthWorld) -> None:
+    world.fetches_before = world.source.fetch_count
+    for _ in range(5):
+        world.call("GET /me")
+        world.clock.advance(10)
+
+
+@when("the learner calls GET /me 5 times within 5 seconds")
+def calls_me_five_times_quickly(world: AuthWorld) -> None:
+    world.fetches_before = world.source.fetch_count
+    for _ in range(5):
+        world.call("GET /me")
+        world.clock.advance(1)
+
+
 @when("the learner calls it without a token")
 def calls_unlisted_without_token(world: AuthWorld) -> None:
     response = world.client.get("/test-only/unlisted")
@@ -365,6 +381,11 @@ def response_has_id_and_email(world: AuthWorld, user_id: str, email: str) -> Non
 @then(parsers.parse('the response has id "{user_id}" and no email'))
 def response_has_id_and_no_email(world: AuthWorld, user_id: str) -> None:
     assert world.response.json() == {"id": user_id, "email": None}
+
+
+@then("the backend tried to fetch the keys once")
+def tried_to_fetch_once(world: AuthWorld) -> None:
+    assert world.source.fetch_count - world.fetches_before == 1
 
 
 @then("the backend fetched the keys again at most once")

@@ -10,7 +10,7 @@ class User(BaseModel):
     email: str | None  # the user's email address, if available
 
 
-class meOut(BaseModel):
+class MeOut(BaseModel):
     """The response from GET /me, which is the same as the User model."""
 
     id: str  # the user's unique ID

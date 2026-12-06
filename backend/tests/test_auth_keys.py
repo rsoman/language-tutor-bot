@@ -1,8 +1,9 @@
 """Spec 011, key set handling: what the feature file does not reach through GET /me."""
 
+import pytest
 from auth_fakes import FakeClock, FakeKeySource, KeyRing
 
-from tutor.adapters.auth_keys import KeySetCache
+from tutor.adapters.auth_keys import KeySetCache, KeysUnavailable
 
 ONE_HOUR = 60 * 60
 
@@ -32,3 +33,19 @@ def test_keys_are_fetched_once_while_they_are_fresh() -> None:
         clock.advance(10 * 60)
 
     assert source.fetch_count == 1
+
+
+def test_a_failed_first_fetch_is_tried_again_after_10_seconds() -> None:
+    # Spec 011: the first-fetch retry is throttled, but only briefly, so sign-in recovers soon
+    # after a short blip.
+    clock = FakeClock()
+    source = FakeKeySource(ring=KeyRing(), published=["key-1"], reachable=False)
+    cache = KeySetCache(source=source, clock=clock)
+    with pytest.raises(KeysUnavailable):
+        cache.key_for("key-1")
+
+    source.reachable = True
+    clock.advance(11)
+
+    assert cache.key_for("key-1") is not None
+    assert source.fetch_count == 2

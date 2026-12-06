@@ -14,8 +14,11 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from tutor.adapters.auth_tokens import InvalidToken
 from tutor.languages import LanguageProfile, LevelSystem, get_language_registry
 from tutor.main import create_app
+from tutor.routers.auth import get_token_verifier
+from tutor.schemas.auth import User
 
 SCALE = LevelSystem(name="TestScale", levels=("L1", "L2", "L3"))
 # Offers L1 and L3 only, so L2 is a level of the system that this language does not have.
@@ -32,16 +35,7 @@ def sign_in_for_tests(app: FastAPI) -> dict[str, str]:
 
     For tests of other features, which need a signed-in learner but are not about tokens.
     Spec 011's own tests use the real verifier with fake keys instead (tests/auth_fakes.py).
-
-    Until the auth module exists (backend plan, steps 3 to 6), this does nothing and the routes
-    are still public. Remove the ImportError fallback once step 8 is done.
     """
-    try:
-        from tutor.adapters.auth_tokens import InvalidToken
-        from tutor.routers.auth import get_token_verifier
-        from tutor.schemas.auth import User
-    except ImportError:
-        return {}
 
     class TestTokenVerifier:
         def verify(self, token: str) -> User:

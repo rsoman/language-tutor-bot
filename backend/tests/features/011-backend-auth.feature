@@ -119,6 +119,14 @@ Feature: Backend auth
     Then the response status is 503
     And the response says "Sign-in check unavailable"
 
+  Scenario: Before any key is cached, a failed fetch is retried at most every 10 seconds
+    Given the auth service cannot be reached
+    And the backend has no cached keys
+    And the learner has a valid token
+    When the learner calls GET /me 5 times within 5 seconds
+    Then every response status is 503
+    And the backend tried to fetch the keys once
+
   Scenario: Without a token, bad input still gets 401 and not 422
     Given the learner has no token
     When the learner calls POST /conversations with an unsupported language
@@ -172,6 +180,14 @@ Feature: Backend auth
     And the learner has a valid token
     When the learner calls GET /me
     Then the response status is 401
+
+  Scenario: While the auth service is down, old keys are retried at most once a minute
+    Given the backend cached its keys more than an hour ago
+    And the auth service cannot be reached
+    And the learner has a valid token
+    When the learner calls GET /me 5 times within a minute
+    Then every response status is 200
+    And the backend fetched the keys again at most once
 
   Scenario: A new route is protected unless it is on the public list
     Given the app has a route that is not on the public list

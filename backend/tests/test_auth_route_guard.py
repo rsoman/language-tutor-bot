@@ -81,3 +81,24 @@ def test_openapi_declares_the_bearer_scheme() -> None:
 
 def test_openapi_lists_get_me() -> None:
     assert "get" in _app().openapi()["paths"]["/me"]
+
+
+def _operation(app: FastAPI, route: tuple[str, str]) -> dict[str, Any]:
+    method, path = route
+    operation: dict[str, Any] = app.openapi()["paths"][path][method.lower()]
+    return operation
+
+
+@pytest.mark.parametrize("route", sorted(EXPECTED_PUBLIC_ROUTES), ids=" ".join)
+def test_openapi_shows_public_routes_without_a_token(route: tuple[str, str]) -> None:
+    # The schema must match the behaviour: these routes answer without a token.
+    assert "security" not in _operation(_app(), route)
+
+
+@pytest.mark.parametrize(
+    "route",
+    [route for route in _routes(create_app()) if route not in EXPECTED_PUBLIC_ROUTES],
+    ids=lambda route: f"{route[0]} {route[1]}",
+)
+def test_openapi_shows_every_other_route_needs_a_token(route: tuple[str, str]) -> None:
+    assert _operation(_app(), route).get("security") == [{"HTTPBearer": []}]

@@ -5,6 +5,30 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/me": {
+      "get": {
+        "summary": "Me",
+        "description": "Who is signed in.",
+        "operationId": "me_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -84,7 +108,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/conversations/{conversation_id}/turns": {
@@ -95,6 +124,11 @@
         "summary": "Take Turn",
         "description": "Sends the learner's message; returns feedback on it and the tutor's reply.",
         "operationId": "take_turn_conversations__conversation_id__turns_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "conversation_id",
@@ -147,6 +181,11 @@
         "summary": "Lookup Word",
         "description": "Looks up one word. 404 when nothing matches (once the logic exists).",
         "operationId": "lookup_word_words_lookup_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "language",
@@ -214,6 +253,11 @@
         "summary": "List Scenarios",
         "description": "Scenarios at the learner's level, plus stretch scenarios at another level.",
         "operationId": "list_scenarios_scenarios_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "language",
@@ -276,6 +320,11 @@
         "summary": "List Topics",
         "description": "The grammar topics of one level, in teaching order.",
         "operationId": "list_topics_grammar_topics_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "language",
@@ -508,6 +557,32 @@
         "title": "LevelOut",
         "description": "One level of a language, with its difficulty rank."
       },
+      "MeOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email"
+        ],
+        "title": "MeOut",
+        "description": "The response from GET /me, which is the same as the User model."
+      },
       "ScenarioOut": {
         "properties": {
           "id": {
@@ -644,6 +719,12 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
       }
     }
   }
