@@ -5,7 +5,7 @@ The steps run against the made-up registry in tests/conftest.py, so no real lang
 (root CLAUDE.md rule 7).
 """
 
-import httpx
+import httpx2
 from fastapi.testclient import TestClient
 from pytest_bdd import parsers, scenarios, then, when
 
@@ -40,7 +40,7 @@ QUERIES: dict[str, str | None] = {
 }
 
 
-def _look_up(client: TestClient, language: str, level: str, query: str | None) -> httpx.Response:
+def _look_up(client: TestClient, language: str, level: str, query: str | None) -> httpx2.Response:
     params = {"language": language, "level": level}
     if query is not None:
         params["query"] = query
@@ -51,7 +51,7 @@ def _look_up(client: TestClient, language: str, level: str, query: str | None) -
     parsers.parse('a client looks up "coffee" in {language} at {level}'),
     target_fixture="response",
 )
-def look_up_in(fake_registry_client: TestClient, language: str, level: str) -> httpx.Response:
+def look_up_in(fake_registry_client: TestClient, language: str, level: str) -> httpx2.Response:
     return _look_up(fake_registry_client, LANGUAGES[language], LEVELS[level], "coffee")
 
 
@@ -59,10 +59,10 @@ def look_up_in(fake_registry_client: TestClient, language: str, level: str) -> h
     parsers.parse("a client looks up {query} in a supported language at one of its levels"),
     target_fixture="response",
 )
-def look_up_query(fake_registry_client: TestClient, query: str) -> httpx.Response:
+def look_up_query(fake_registry_client: TestClient, query: str) -> httpx2.Response:
     return _look_up(fake_registry_client, "xx", "L1", QUERIES[query])
 
 
 @then(parsers.parse("the API answers {status:d}"))
-def check_status(response: httpx.Response, status: int) -> None:
+def check_status(response: httpx2.Response, status: int) -> None:
     assert response.status_code == status

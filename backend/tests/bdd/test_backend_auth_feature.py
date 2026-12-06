@@ -8,7 +8,7 @@ input use the made-up language from tests/conftest.py (root CLAUDE.md rule 7).
 from dataclasses import dataclass, field
 from typing import Any
 
-import httpx
+import httpx2
 import jwt
 import pytest
 from auth_fakes import (
@@ -83,11 +83,11 @@ class AuthWorld:
     app: FastAPI
     client: TestClient
     headers: dict[str, str] = field(default_factory=dict)
-    responses: list[httpx.Response] = field(default_factory=list)
+    responses: list[httpx2.Response] = field(default_factory=list)
     fetches_before: int = 0
 
     @property
-    def response(self) -> httpx.Response:
+    def response(self) -> httpx2.Response:
         return self.responses[-1]
 
     def bearer(self, token: str) -> None:
@@ -96,7 +96,7 @@ class AuthWorld:
     def valid_token(self, kid: str = "key-1", **changes: Any) -> str:
         return sign(self.ring, kid, valid_claims(self.clock, **changes))
 
-    def call(self, route: str, **extra: Any) -> httpx.Response:
+    def call(self, route: str, **extra: Any) -> httpx2.Response:
         request = {**VALID_REQUESTS[route], **extra}
         method = request.pop("method")
         response = self.client.request(method, headers=self.headers, **request)

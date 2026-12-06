@@ -5,7 +5,7 @@ The steps run against the made-up registry in tests/conftest.py, so no real lang
 (root CLAUDE.md rule 7).
 """
 
-import httpx
+import httpx2
 from fastapi.testclient import TestClient
 from pytest_bdd import parsers, scenarios, then, when
 
@@ -35,7 +35,7 @@ def _level(phrase: str) -> str | None:
     parsers.parse("a client lists scenarios in {language} at {level}"),
     target_fixture="response",
 )
-def list_scenarios(fake_registry_client: TestClient, language: str, level: str) -> httpx.Response:
+def list_scenarios(fake_registry_client: TestClient, language: str, level: str) -> httpx2.Response:
     params = {"language": _language(language)}
     chosen_level = _level(level)
     if chosen_level is not None:
@@ -50,7 +50,7 @@ def list_scenarios(fake_registry_client: TestClient, language: str, level: str) 
     ),
     target_fixture="response",
 )
-def start_in_scenario(fake_registry_client: TestClient, scenario_id: str) -> httpx.Response:
+def start_in_scenario(fake_registry_client: TestClient, scenario_id: str) -> httpx2.Response:
     body = {"language": "xx", "level": "L1", "scenario_id": scenario_id}
     return fake_registry_client.post("/conversations", json=body)
 
@@ -62,11 +62,11 @@ def start_in_scenario(fake_registry_client: TestClient, scenario_id: str) -> htt
     ),
     target_fixture="response",
 )
-def start_with_id_length(fake_registry_client: TestClient, length: int) -> httpx.Response:
+def start_with_id_length(fake_registry_client: TestClient, length: int) -> httpx2.Response:
     body = {"language": "xx", "level": "L1", "scenario_id": "s" * length}
     return fake_registry_client.post("/conversations", json=body)
 
 
 @then(parsers.parse("the API answers {status:d}"))
-def check_status(response: httpx.Response, status: int) -> None:
+def check_status(response: httpx2.Response, status: int) -> None:
     assert response.status_code == status

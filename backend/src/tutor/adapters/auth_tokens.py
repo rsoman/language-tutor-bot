@@ -72,13 +72,13 @@ class NeonTokenVerifier:
         now = self._clock()
         expires_at = claims["exp"]
         not_before = claims.get("nbf")
-        if not isinstance(expires_at, int | float):
+        if not is_timestamp(expires_at):
             raise InvalidToken
         if now > expires_at + CLOCK_SKEW_SECONDS:
             raise InvalidToken
         if not_before is None:
             return
-        if not isinstance(not_before, int | float):
+        if not is_timestamp(not_before):
             raise InvalidToken
         if now < not_before - CLOCK_SKEW_SECONDS:
             raise InvalidToken
@@ -92,3 +92,8 @@ class NeonTokenVerifier:
         if email is not None and not isinstance(email, str):
             raise InvalidToken
         return User(id=subject, email=email)
+
+
+def is_timestamp(value: object) -> bool:
+    """A JWT time is a number of seconds. bool is an int in Python, so it is excluded by name."""
+    return isinstance(value, int | float) and not isinstance(value, bool)

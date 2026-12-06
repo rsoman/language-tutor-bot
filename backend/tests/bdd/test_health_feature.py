@@ -4,7 +4,7 @@ This is the reference example for BDD tests. Each spec's Given/When/Then
 acceptance criteria become a .feature file, and the steps live in a file like this.
 """
 
-import httpx
+import httpx2
 from fastapi.testclient import TestClient
 from pytest_bdd import given, parsers, scenarios, then, when
 
@@ -19,15 +19,15 @@ def api_client() -> TestClient:
 
 
 @when("I request the health endpoint", target_fixture="response")
-def request_health(client: TestClient) -> httpx.Response:
+def request_health(client: TestClient) -> httpx2.Response:
     return client.get("/health")
 
 
 @then(parsers.parse("the response status is {status:d}"))
-def check_status(response: httpx.Response, status: int) -> None:
+def check_status(response: httpx2.Response, status: int) -> None:
     assert response.status_code == status
 
 
 @then(parsers.parse('the reported status is "{value}"'))
-def check_reported_status(response: httpx.Response, value: str) -> None:
+def check_reported_status(response: httpx2.Response, value: str) -> None:
     assert response.json()["status"] == value

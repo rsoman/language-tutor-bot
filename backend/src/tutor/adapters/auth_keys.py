@@ -5,7 +5,7 @@ import threading
 from collections.abc import Callable
 from typing import Any, Protocol, cast
 
-import httpx
+import httpx2
 import jwt
 
 logger = logging.getLogger(__name__)
@@ -39,10 +39,10 @@ class HttpKeySource:
     def fetch(self) -> dict[str, Any]:
         """GET the JWKS. Any network, HTTP or JSON problem becomes KeySourceError."""
         try:
-            response = httpx.get(self._url, timeout=5)
+            response = httpx2.get(self._url, timeout=5)
             response.raise_for_status()
             data: Any = response.json()  # Any: unchecked JSON until the test below
-        except (httpx.HTTPError, ValueError) as error:
+        except (httpx2.HTTPError, ValueError) as error:
             raise KeySourceError(f"Failed to fetch JWKS from {self._url}: {error}") from error
         if not isinstance(data, dict):
             raise KeySourceError(f"JWKS endpoint {self._url} did not return a JSON object")

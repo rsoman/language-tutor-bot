@@ -5,7 +5,7 @@ The steps run against the made-up registry in tests/conftest.py, so no real lang
 (root CLAUDE.md rule 7).
 """
 
-import httpx
+import httpx2
 from fastapi.testclient import TestClient
 from pytest_bdd import parsers, scenarios, then, when
 
@@ -58,13 +58,13 @@ def _message(phrase: str) -> str:
 )
 def start_conversation(
     fake_registry_client: TestClient, language: str, level: str
-) -> httpx.Response:
+) -> httpx2.Response:
     body = {"language": _language(language), "level": _level(level)}
     return fake_registry_client.post("/conversations", json=body)
 
 
 @when(parsers.parse("a client sends a turn with {message}"), target_fixture="response")
-def send_turn(fake_registry_client: TestClient, message: str) -> httpx.Response:
+def send_turn(fake_registry_client: TestClient, message: str) -> httpx2.Response:
     body = {"message": _message(message)}
     return fake_registry_client.post(f"/conversations/{CONVERSATION_ID}/turns", json=body)
 
@@ -73,12 +73,12 @@ def send_turn(fake_registry_client: TestClient, message: str) -> httpx.Response:
     parsers.parse('a client sends the text "Hello" to the conversation {conversation_id}'),
     target_fixture="response",
 )
-def send_turn_to(fake_registry_client: TestClient, conversation_id: str) -> httpx.Response:
+def send_turn_to(fake_registry_client: TestClient, conversation_id: str) -> httpx2.Response:
     ids = {"a UUID": CONVERSATION_ID, '"c-1"': "c-1"}
     url = f"/conversations/{ids[conversation_id]}/turns"
     return fake_registry_client.post(url, json={"message": "Hello"})
 
 
 @then(parsers.parse("the API answers {status:d}"))
-def check_status(response: httpx.Response, status: int) -> None:
+def check_status(response: httpx2.Response, status: int) -> None:
     assert response.status_code == status
