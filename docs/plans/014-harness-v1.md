@@ -783,5 +783,5 @@ Edge:
   "approve Gherkin scenarios" to "approve acceptance criteria", so this spec does not merge against
   a blocking rule.
 - Later docs PR: `specs.md` (spec writing), `qa.md`, the stage-to-rules map, the visual-language
-  record, and the spec template's sections.
+  record.
 

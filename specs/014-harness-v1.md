@@ -24,7 +24,7 @@ did: the owner reads ACs, designs, disputes and walkthroughs, not every line.
 ## Out of scope
 
 - The one-off backfill of old PRs and the metrics dashboard (another thread).
-- Rule files for spec writing and QA, and the spec template update (a docs PR after v1).
+- Rule files for spec writing and QA (a docs PR after v1). The spec and plan templates are updated here.
 - Owner-only work: prompts, LLM output models, retrieval, graders, tutor guardrails. The team
   refuses it.
 - Metrics in a database (M2). A separate harness repository (later).
