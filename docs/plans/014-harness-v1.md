@@ -40,18 +40,23 @@ issue ──/spec──> spec PR ──GATE 1: /approve-spec──> /tests ─�
 Two reviews by the lead engineer: one of the scenarios and tests against the ACs, before any code
 (cheap to fix a misread AC there), and one of the code at the end.
 
+Knowledge base (v1.1): `/spec` updates the product pages in the spec PR, and the owner approves them
+with the ACs at gate 1. `/tests` names the system pages that will change in the plan; `/implement`
+and `/fix` update them in the code PR, and `/review` checks they match the code (C118). The CI
+checks `docs-drift` and generated-docs back both up (C116, C117).
+
 | Step | Agent | Reads | Writes | Rules it loads |
 |---|---|---|---|---|
 | `/design <pr>` (screen changes only) | designer | approved ACs, `docs/design/`, the design canvas | new or changed artboards in the claude.ai design canvas, a design link and version in the spec | `docs/design/` (visual language rules, from the canvas) |
 | `/issue <rough line>` (interactive only) | product-owner | the owner's answers, open issues, `specs/` | a GitHub issue, after the owner's OK | spec template |
-| `/spec <issue>` | product-owner | the issue, `specs/`, `docs/design/`, `docs/adr/` | `specs/NNN-name.md`, draft PR | spec template, `adr-and-design.md` |
-| `/tests <pr>` | engineer | approved spec | `.feature` files, tests (red) | `code-style.md`, `testing.md`, `security.md`, plus `python.md` and `architecture.md` or `react.md` by folder |
-| `/review-tests <pr>` | lead-engineer | spec ACs, scenarios, tests, red output | findings `T1`, `T2`... | `testing.md`, `review.md` |
-| `/implement <pr>` | engineer | spec, frozen tests | code | as `/tests` |
-| `/review <pr>` | lead-engineer | diff, spec, CI results | review comments | `review.md` and what it lists |
+| `/spec <issue>` | product-owner | the issue, `specs/`, `docs/design/`, `docs/adr/` | `specs/NNN-name.md`, product pages in `docs/product/`, draft PR | spec template, `adr-and-design.md` |
+| `/tests <pr>` | engineer | approved spec, `docs/system/` | plan `docs/plans/NNN-name.md`, `.feature` files, tests (red) | `code-style.md`, `testing.md`, `security.md`, plus `python.md` and `architecture.md` or `react.md` by folder |
+| `/review-tests <pr>` | lead-engineer | spec ACs, plan, scenarios, tests, red output | findings `T1`, `T2`... | `testing.md`, `review.md` |
+| `/implement <pr>` | engineer | spec, plan, frozen tests | code, system pages in `docs/system/` | as `/tests` |
+| `/review <pr>` | lead-engineer | diff, spec, plan, `docs/product/` and `docs/system/` pages, CI results | review comments, including page drift (C118) | `review.md` and what it lists |
 | `/qa <pr>` | qa | spec ACs, running tests and app | QA report comment | `testing.md`, `security.md`, `docs/design/` |
 | `/triage <pr>` | engineer | open findings | accept or reject reply per finding, fixes for accepted ones | as `/tests` |
-| `/fix <pr>` | engineer | accepted and upheld findings | fixes | as `/tests` |
+| `/fix <pr>` | engineer | accepted and upheld findings | fixes, system pages if the fix changes them | as `/tests` |
 | `/bug <issue>` | lead-engineer, then engineer | the bug issue, specs, code | triage comment, reproduction test, fix | as `/tests` and `/review-tests` |
 | `/walkthrough <pr>` | engineer | the final diff, spec, plan | walkthrough PR comment and a learning file | `code-style.md` |
 | `/run <issue or pr>` | none (runs the steps) | PR state labels | whatever the next steps write | none |
