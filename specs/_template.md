@@ -3,53 +3,36 @@
 - **Status:** draft | approved | done
 - **Owner:** Claude-generated | hand-written
 - **Phase:** 0 | 1 | 2 | 3 | 4
+- **Technical plan:** `docs/plans/NNN-name.md` (written by the engineer after the ACs are approved)
+
+Functional, in the product owner's voice: what and why, not how. No code, file or library names
+unless the owner asks for one (`testing.md`, spec 014).
 
 ## Goal
 
-One or two sentences: what the learner or developer can do after this ships.
+One or two sentences: what the user can do after this ships, and why it matters.
 
 ## Out of scope
 
 What this spec deliberately does not cover.
 
-## API contract
+## Journeys
 
-Endpoints, request/response schemas, error cases.
+Numbered steps of what the user does and sees.
 
-## Test scenarios
+## Assumptions
 
-Approved by the owner in a spec-only PR before any code (`docs/conventions/testing.md`).
-Write each scenario in Gherkin. Each one becomes a scenario in
-`backend/tests/features/NNN-name.feature` (or the frontend equivalent), with the same wording.
-Tag the main happy path `@smoke`.
+Small assumptions the owner confirms at the AC gate. May be empty.
 
-### Positive
+## Acceptance criteria
 
-```gherkin
-@smoke
-Scenario: Short name of the behaviour
-  Given some starting state
-  When the learner or client does something
-  Then this observable result happens
-```
+Numbered `AC1`, `AC2`... as plain sentences, each naming its source (issue line, ADR or design
+record, answered question). Cover positive, negative (bad input, no auth, another user's data,
+upstream failure) and edge cases (empty, longest, boundaries, repeats). The owner approves these in
+a spec-only PR; the engineer writes the Gherkin scenarios from them.
 
-### Negative
-
-Invalid input, missing auth (401), another user's data (403), upstream failure.
-
-### Edge cases
-
-Empty, longest allowed, boundary values, slow or repeated actions.
-
-## Non-behavioural criteria
-
-- [ ] Lint, format, types, build and tests pass in CI.
-- [ ] At least 80% of changed lines covered.
+- **AC1** ...
 
 ## Decisions
 
-Links to ADRs (`docs/adr/`) or design records (`docs/design/`) this spec depends on or creates.
-
-## Notes
-
-Design hints, links, open questions.
+Links to ADRs (`docs/adr/`), design records (`docs/design/`) and owner decisions this spec depends on.
