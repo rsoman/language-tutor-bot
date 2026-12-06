@@ -12,7 +12,9 @@ reviewed and explained, ready for the owner to merge. Each member of the team ha
 writes the spec, a designer draws the screens, an engineer builds test first, a lead engineer
 reviews, and QA checks that it works. The owner decides at a few gates and has the last word on any
 disagreement. Every PR is measured, so AI-built and hand-built work can be compared and the team
-improved over time.
+improved over time. A knowledge base always describes the whole product and system as they are
+today, so any stakeholder can find out what Vaikhari does and how it is built without reading
+tickets.
 
 ## Who it is for
 
@@ -26,6 +28,8 @@ did: the owner reads ACs, designs, disputes and walkthroughs, not every line.
 - Owner-only work: prompts, LLM output models, retrieval, graders, tutor guardrails. The team
   refuses it.
 - Metrics in a database (M2). A separate harness repository (later).
+- A published documentation website. The knowledge base is read on GitHub for now; a site is new
+  tech and needs its own decision record.
 
 ## Journeys
 
@@ -48,7 +52,10 @@ did: the owner reads ACs, designs, disputes and walkthroughs, not every line.
    ACs, and merges. Nobody else can merge.
 7. **Report a bug.** The bug is tied to the AC it breaks, reproduced by a failing test, then fixed
    like a feature. A bug that breaks no AC is a missing requirement and goes back to the spec.
-8. **Improve the team.** Weekly, the owner runs one command and gets a metrics file: how each PR
+8. **Know the product.** Any stakeholder opens the knowledge base and reads, per capability, what
+   the product does today and how the system delivers it, with links to the changes that shaped it.
+   Each change updates it in the same PR, so it never falls behind.
+9. **Improve the team.** Weekly, the owner runs one command and gets a metrics file: how each PR
    went, what it cost in tokens, and how much was rework.
 
 ## Acceptance criteria
@@ -162,10 +169,22 @@ The technical plan breaks each AC into numbered checks.
 - **AC37** (v1.1) Built screens are checked automatically against the design rules, and against the
   approved design by QA, with differences reported as findings.
 
+### Knowledge base (v1.1)
+
+- **AC38** One place describes the whole product as it is today: for each capability, its purpose,
+  journeys and current ACs, with links to the specs that changed it. It reads without the code.
+- **AC39** One place describes how the system is built today: architecture, main parts, data and
+  decisions. The API reference and the map from each AC to its tests are generated from the code,
+  never written by hand.
+- **AC40** A spec change updates the product description, and a code change updates the system
+  description, in the same PR. A PR that leaves either out of date cannot be marked ready.
+- **AC41** All specs merged before v1.1 are folded into the product description once, and the owner
+  approves the result.
+
 ## Delivery
 
 - v1 by 13 Dec: the team, commands, safety limits, findings loop and metrics, run by hand.
-- v1.1 by 20 Dec: automation from GitHub, the designer and the design checks.
+- v1.1 by 20 Dec: automation from GitHub, the designer, the design checks and the knowledge base.
 - After M1: the design-check rubric, agreed with the owner in a Q&A.
 - M2: benchmark features replayed on each harness version to compare cost at equal quality.
 
@@ -182,5 +201,7 @@ The technical plan breaks each AC into numbered checks.
 - Deterministic loop: script-kept record, evidence rule, bugs become tests, oscillation stop,
   monthly ratchet; Claude builds it with a walkthrough (owner, 2026-12-06).
 - Project data stays per project (owner, 2026-12-06).
+- Knowledge base in the repository, kept current by the gates; drift blocks; existing specs folded
+  in once; written for any stakeholder (owner, 2026-12-06).
 - Each role writes in its own register; clarity, correctness, consistency; quality over quantity
   (owner, 2026-12-06).

@@ -343,6 +343,33 @@ that no AC covers, and `bug` on bug issues and their PRs.
 Ownership comes from labels because every commit and PR is under the owner's account, so the
 author field cannot tell AI work from the owner's.
 
+### Knowledge base (v1.1)
+
+Living documentation in the repository: the current state of the product and system, where specs
+and plans are the changes that produced it (as migrations are to a schema). Plain Markdown read on
+GitHub; diagrams in Mermaid, which GitHub renders, so no new tech.
+
+- **`docs/product/`** (product-owner voice): `README.md` lists capabilities; one page per capability
+  (`conversation.md`, `word-help.md`, `login.md`...) with purpose, users, journeys and the current
+  ACs. Each AC keeps a stable id per capability (`CONV-3`) and a source column (`spec 003 AC4`,
+  later `spec 019 AC2` when changed). Superseded ACs move to a "History" list on the page.
+- **`docs/system/`** (engineer voice): `overview.md` (context and containers diagram, request flow),
+  `backend.md`, `frontend.md`, `data.md` (tables and ownership), `harness.md`, and a decisions page
+  linking ADRs and design records.
+- **Generated, under `generated/`**, by `uv run harness-docs` (part of `harness/`):
+  `docs/system/generated/api.md` from the backend's OpenAPI schema, and
+  `docs/product/generated/traceability.md` mapping each capability AC to spec AC, scenario and test
+  file, from the `@AC` tags. A CI check regenerates both and fails on any difference.
+- **Who updates what.** `/spec` edits the product pages its ACs touch, in the spec PR. `/tests`
+  and `/implement` edit the system pages the plan touches, in the code PR. The owner's hand-written
+  PRs follow the same rule.
+- **Drift gate (blocking).** CI check `docs-drift`: a PR that changes `specs/` must change
+  `docs/product/`; a PR that changes `backend/src/` or `frontend/src/` must change `docs/system/`,
+  unless its body has `Docs: no system change - <reason>`. `/review` checks that the pages match the
+  change and that any "no system change" claim is true; a mismatch is blocking, citing AC40.
+- **Backfill (once, v1.1).** An ordinary session builds the capability pages from all merged specs
+  and the system pages from the code, in one docs PR the owner approves.
+
 ### Project data
 
 The harness must not be tied to one project. Its code in `harness/` names none. Everything that
@@ -363,9 +390,9 @@ Moving the harness to its own repository later moves `harness/` only; each proje
 
    | Role | May write |
    |---|---|
-   | product-owner | `specs/` |
+   | product-owner | `specs/`, `docs/product/` except `docs/product/generated/` |
    | designer | nothing tracked (it edits the claude.ai canvas and the spec's design line only) |
-   | engineer | `backend/`, `frontend/` (feature files live in their test folders), `docs/plans/`, except owner-only paths |
+   | engineer | `backend/`, `frontend/` (feature files live in their test folders), `docs/plans/`, `docs/system/` except `docs/system/generated/`, except owner-only paths |
    | lead-engineer, qa | nothing tracked (comments only; qa may write under the system temp folder) |
    | all roles | never `harness/`, `.harness/`, `.github/`, `.githooks/`, `.claude/`, `CLAUDE.md`, `docs/conventions/`, `docs/adr/`, `.env*` |
 
@@ -717,6 +744,22 @@ Edge:
   `/review` raises a non-blocking finding for padded text or text in the wrong register, citing
   that table.
 
+### Knowledge base (v1.1)
+
+- **C114** (AC38) Every capability page has purpose, journeys and current ACs, each AC with a
+  stable id and a source spec; the product index lists every page.
+- **C115** (AC39) `harness-docs` writes the API reference and the traceability map; an AC with no
+  tagged scenario is listed as "untested".
+- **C116** (AC39) The generated-docs check fails when a generated file differs from a fresh run,
+  and passes otherwise.
+- **C117** (AC40) `docs-drift` fails a PR that changes `specs/` without `docs/product/`, or source
+  code without `docs/system/` and without a `Docs: no system change` line; it passes otherwise.
+- **C118** (AC40) `/review` raises a blocking finding when a product or system page contradicts the
+  PR's change, or a "no system change" claim is false.
+- **C119** (AC40) The hook blocks every role from writing under `generated/`.
+- **C120** (AC41) After the backfill, every AC of every merged spec appears on exactly one
+  capability page, current or in its history.
+
 ## Non-behavioural criteria
 
 - [ ] Lint, format, types and tests pass in CI, including a new `harness` job.
@@ -730,7 +773,8 @@ Edge:
 - v1 by 13 Dec (agreed): agent files, commands, hooks, test guard, review and QA lines, metrics script.
   One code PR, about 400 lines plus Markdown agent files; split if over.
 - v1.1 by 20 Dec (agreed): the automation workflow and labels, checked live; the designer agent,
-  the visual-language record and the design checks.
+  the visual-language record and the design checks; the knowledge base, its generator, the drift
+  check and the backfill docs PR.
 - After M1: the design-check rubric, written with the owner in a Q&A.
 - M2 (evals): a fixed set of 3 to 5 benchmark issues, replayed on each harness version to compare
   tokens per AC at equal quality (escaped defects, `human-catch`, CI first pass, dismissed
