@@ -1,0 +1,27 @@
+# Harness
+
+The AI delivery harness (spec 014, plan `docs/plans/014-harness-v1.md`, ADR 0006). It names no
+project: each project's settings live in its own `.harness/project.toml`.
+
+## Run the checks
+
+```bash
+cd harness
+uv sync
+uv run ruff check . && uv run ruff format --check . && uv run pyright
+uv run pytest --cov=harness
+```
+
+## What is here so far
+
+| Module | Does | Spec |
+|---|---|---|
+| `project.py` | Reads `.harness/project.toml`; stops with a clear message if missing | AC35 |
+| `paths.py` | Matches paths against the settings' folder and glob patterns | AC29 |
+| `guard.py` | Decides whether a role may make a tool call | AC29 |
+| `hook.py` | `harness-hook`: the PreToolUse hook entry; exits 0 or 2, never 1 | AC29 |
+| `testguard.py` | `harness-test-guard`: frozen tests may not change after the freeze point | AC12 |
+| `markers.py` | Reads `<!-- harness-<kind> v1 project=<id> ... -->` markers | AC35 |
+
+The hook runs through `.claude/hooks/guard.sh` (registered in `.claude/settings.json`) only when
+`HARNESS_ROLE` is set, so the owner's own sessions are never blocked.

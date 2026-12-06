@@ -33,6 +33,26 @@ jobs:
           uv export --format requirements-txt --no-hashes --no-emit-project > /tmp/requirements.txt
           uvx pip-audit -r /tmp/requirements.txt --strict
 
+  harness:
+    # AI delivery harness (spec 014): lint, types, tests with the 80% coverage floor.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: harness
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Type check
+        run: uv run pyright
+      - name: Test
+        run: uv run pytest --cov=harness --cov-fail-under=80
+
   secrets:
     runs-on: ubuntu-latest
     steps:
