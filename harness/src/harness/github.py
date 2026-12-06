@@ -100,6 +100,7 @@ class GitHubClient:
         return PullRequest(
             number=pr,
             head_sha=str(data["head"]["sha"]),
+            base_sha=str(data["base"]["sha"]),
             labels=tuple(str(label["name"]) for label in labels),
         )
 

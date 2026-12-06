@@ -18,6 +18,7 @@ from typing import Any, cast
 from harness.github import Comment, GitHub, GitHubClient, GitHubError
 from harness.ledger import Ledger
 from harness.project import Project, ProjectConfigError, load_project
+from harness.redcheck import red_check
 from harness.runrecord import Usage, format_record, harness_hash, outcome_of, read_run_records
 
 Claude = Callable[[list[str], dict[str, str]], str]
@@ -105,7 +106,22 @@ def run_step(
         freeze=freeze,
     )
     github.create_comment(pr, record)
-    return 0 if outcome_of(result) == "ok" else 1
+    if outcome_of(result) != "ok":
+        return 1
+    if step == "tests" and repo is not None:
+        return _red_check(github, project, pr, repo)
+    return 0
+
+
+def _red_check(github: GitHub, project: Project, pr: int, repo: Path) -> int:
+    """Fail the step when a new test fails for the wrong reason (AC10), before test review."""
+    result = red_check(repo, project, base=github.pull_request(pr).base_sha)
+    if result.passed:
+        return 0
+    lines = "\n".join(f"- {problem}" for problem in result.problems)
+    github.create_comment(pr, f"Red check failed. Fix these before `/review-tests`:\n\n{lines}")
+    print(f"Red check failed:\n{lines}", file=sys.stderr)
+    return 1
 
 
 def _gate_refusal(
@@ -199,6 +215,7 @@ def main() -> None:
             github=github,
             claude=_run_claude,
             trusted=trusted_accounts(project),
+            repo=Path.cwd(),
         )
     except (ProjectConfigError, GitHubError) as error:
         print(error, file=sys.stderr)

@@ -23,6 +23,8 @@ class Runner:
     prefix: str
     cwd: str
     command: tuple[str, ...]
+    # Extra arguments that make the runner write a JUnit report to {junit} (red check, AC10).
+    junit: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -105,7 +107,12 @@ def _runners(value: object) -> tuple[Runner, ...]:
             raise ProjectConfigError("Each [[runners]] entry must be a table.")
         table = cast(dict[str, Any], item)
         runners.append(
-            Runner(_text(table, "prefix"), _text(table, "cwd"), _texts(table, "command"))
+            Runner(
+                _text(table, "prefix"),
+                _text(table, "cwd"),
+                _texts(table, "command"),
+                _texts(table, "junit") if "junit" in table else (),
+            )
         )
     return tuple(runners)
 

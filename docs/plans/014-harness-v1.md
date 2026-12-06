@@ -139,7 +139,10 @@ owner does not write Gherkin.
    5. **Mechanical red check.** `harness-step` runs the new tests and classifies each result. Good
       red: an assertion failure, a 501, or `NotImplementedError`. Bad red: an import, syntax,
       collection or fixture error, or a new test that already passes. Any bad red fails the step
-      before the lead engineer spends tokens on it.
+      before the lead engineer spends tokens on it. It runs each test file the PR added or changed
+      once, with the JUnit arguments from the runner's `junit` setting; in a file the PR only
+      extends, tests that existed at the base commit are not judged. Files with no runner (for
+      now the Playwright e2e tests) are reported, not skipped.
 2. `/review-tests`: the lead engineer checks, before any code exists, that every AC has at least one
    scenario that really tests it (not just a tag), that negative and edge ACs are covered, that
    assertions test observable behaviour rather than internals, that scenario wording matches the
@@ -319,6 +322,10 @@ merged PR, the owner labels the issue `escaped-defect` with `Defect from #<n>` (
 reproduction test keeps it from coming back.
 
 ### Human gates
+
+`harness-step` checks the first two in code before Claude runs: `/tests` needs the owner's
+`/approve-spec` (and names approvals it ignored from others), `/implement` needs no open blocking
+`T` finding.
 
 | Gate | Owner action |
 |---|---|
