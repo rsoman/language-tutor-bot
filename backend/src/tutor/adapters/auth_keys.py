@@ -117,8 +117,12 @@ class KeySetCache:
             return False
         keys: dict[str, jwt.PyJWK] = {}
         for entry in data.get("keys", []):
+            if not isinstance(entry, dict):
+                # PyJWK.from_dict fails with AttributeError, not PyJWTError, on a non-object.
+                logger.warning("Skipping a JWKS entry that is not a JSON object")
+                continue
             try:
-                key = jwt.PyJWK.from_dict(entry)
+                key = jwt.PyJWK.from_dict(cast(dict[str, Any], entry))
             except jwt.PyJWTError as error:
                 # One key PyJWT cannot read must not throw away the others.
                 logger.warning("Skipping a JWKS entry PyJWT cannot read: %s", error)

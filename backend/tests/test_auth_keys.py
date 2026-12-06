@@ -1,5 +1,7 @@
 """Spec 011, key set handling: what the feature file does not reach through GET /me."""
 
+from typing import Any
+
 import pytest
 from auth_fakes import FakeClock, FakeKeySource, KeyRing
 
@@ -49,3 +51,20 @@ def test_a_failed_first_fetch_is_tried_again_after_10_seconds() -> None:
 
     assert cache.key_for("key-1") is not None
     assert source.fetch_count == 2
+
+
+class SourceWithJunkEntries:
+    """A JWKS whose list holds entries that are not JSON objects, next to one good key."""
+
+    def __init__(self, ring: KeyRing) -> None:
+        self._ring = ring
+
+    def fetch(self) -> dict[str, Any]:
+        return {"keys": ["not-a-key", 5, None, self._ring.public_jwk("key-1")]}
+
+
+def test_a_jwks_entry_that_is_not_an_object_is_skipped() -> None:
+    # Spec 011: a key the service cannot read must not throw away the others (PR #66 review).
+    cache = KeySetCache(source=SourceWithJunkEntries(KeyRing()), clock=FakeClock())
+
+    assert cache.key_for("key-1") is not None
