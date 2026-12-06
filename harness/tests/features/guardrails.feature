@@ -87,6 +87,19 @@ Feature: Each team member changes only its own area
     Then the action is blocked
 
   @AC29
+  Scenario Outline: Shell commands that could write a protected path are blocked
+    Given the role "engineer"
+    When it runs the command "<command>"
+    Then the action is blocked
+
+    Examples:
+      | command                                                     |
+      | echo x > '.claude/hooks/guard.sh'                           |
+      | python -c 'open(".harness/project.toml", "w").write("x")'  |
+      | bash -c 'rm -rf harness'                                    |
+      | cd harness && echo x > hook.py                              |
+
+  @AC29
   Scenario: A shell command that only reads a forbidden path is allowed
     Given the role "engineer"
     When it runs the command "cat .harness/project.toml"

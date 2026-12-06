@@ -73,6 +73,20 @@ def append_test(repo: Path, path: str) -> None:
     _commit(repo, "Implement AC1")
 
 
+@when(parsers.parse('the engineer inserts a skip marker above the test in "{path}"'))
+def insert_skip(repo: Path, path: str) -> None:
+    (repo / path).write_text(
+        "import pytest\n\n\n@pytest.mark.skip\n" + FROZEN_TEST, encoding="utf-8"
+    )
+    _commit(repo, "Implement AC1")
+
+
+@when(parsers.parse('the engineer inserts an early return into the test in "{path}"'))
+def insert_return(repo: Path, path: str) -> None:
+    (repo / path).write_text("def test_one():\n    return\n    assert 1 == 1\n", encoding="utf-8")
+    _commit(repo, "Implement AC1")
+
+
 @when("the owner allowed test changes")
 def owner_allowed(state: dict[str, object]) -> None:
     state["allowed"] = True

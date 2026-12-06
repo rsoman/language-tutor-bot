@@ -38,6 +38,16 @@ Feature: Reviewed tests stay frozen
     Then the test guard passes
 
   @AC12
+  Scenario: C60 A skip marker inserted into a frozen test fails the guard
+    When the engineer inserts a skip marker above the test in "backend/tests/test_words.py"
+    Then the test guard fails
+
+  @AC12
+  Scenario: C60 An early return inserted into a frozen test fails the guard
+    When the engineer inserts an early return into the test in "backend/tests/test_words.py"
+    Then the test guard fails
+
+  @AC12
   Scenario: C62 Implementation without a recorded freeze point fails the guard
     Given no freeze point was recorded
     When the engineer changes "backend/src/app/words.py"
