@@ -45,6 +45,9 @@ def _bad_tokens(ring: KeyRing, clock: FakeClock) -> dict[str, str]:
         "alg HS256": hs256_token_with_public_key(ring, "key-1", claims),
         "no subject": sign(ring, "key-1", valid_claims(clock, sub=None)),
         "not a JWT": "not-a-jwt",
+        # bool is an int in Python, so a bare isinstance(x, int) check would let these through.
+        "expiry is true": sign(ring, "key-1", valid_claims(clock, exp=True)),
+        "not-before is true": sign(ring, "key-1", valid_claims(clock, nbf=True)),
     }
 
 
@@ -57,6 +60,8 @@ REASONS = [
     "alg HS256",
     "no subject",
     "not a JWT",
+    "expiry is true",
+    "not-before is true",
 ]
 
 
