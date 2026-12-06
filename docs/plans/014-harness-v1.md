@@ -507,10 +507,15 @@ runs it weekly and commits the CSV. A CI job runs the harness tests on PRs that 
 | `est_usd_total`, `est_usd_rework` | summed `est_usd`, all runs and rework runs only |
 | `tokens_rework` | tokens of rework runs, as defined above |
 
-A finding counts as **valid** if the engineer accepted it or the owner upheld it, **invalid** if the
-owner dismissed it, and otherwise from the owner's thumbs up or down reaction, or a reply starting
-`valid` or `invalid` (a reaction wins over a reply; only the owner's count). Anything else is
-unjudged. Summary lines are recognised only when they come from `claude[bot]` or
+Findings are read from the ledger, whose entries keep the statuses they passed through. A
+reviewer or QA finding counts as **valid** if the engineer accepted (or deferred) it or the owner
+upheld it, **invalid** if the owner dismissed it, and otherwise from the owner's comment starting
+`valid R3` or `invalid R3` (the latest counts; nobody else's does). Anything else is unjudged.
+Reactions are not used: findings live in one ledger comment, so a reaction cannot point at one
+finding. `findings_rejected` counts findings that went to dispute. The run needs the owner's login
+(`HARNESS_OWNER`) and stops without it. `ac_count` is empty when the spec defines no `**ACn**`
+items; `ci_first_pass` is empty while a check on the first commit still runs; rework commits are
+counted by committer date. The ratchet list leaves out dismissed findings. Summary lines are recognised only when they come from `claude[bot]` or
 `github-actions[bot]`, or, for steps run by hand, from the owner's account. Rates (precision, miss
 rate, first-pass rate) are computed later by the dashboard, not stored.
 
@@ -666,7 +671,7 @@ Positive:
 - **C75** (AC32) With two review summary lines, `blocking=2 nonblocking=3` then `blocking=0 nonblocking=1`,
   the row has review_runs `2`, blocking_first `2`, nonblocking_first `3`.
 - **C76** (AC32) Findings are judged by the rule above: one accepted by the engineer, one dismissed by the
-  owner, one with the owner's thumbs up, one with no answer give findings_valid `2`,
+  owner, one the owner called `valid R3`, one with no answer give findings_valid `2`,
   findings_invalid `1`, findings_unjudged `1`.
 - **C77** (AC32) An issue labelled `escaped-defect` whose body says `Defect from #12` gives row 12
   escaped_defects `1`.
@@ -692,13 +697,14 @@ Positive:
 Negative:
 
 - **C88** (AC33) No `GITHUB_TOKEN`: exit code 2, the message says "Set GITHUB_TOKEN", the CSV is unchanged.
+- **C88a** (AC33) No `HARNESS_OWNER`: exit code 2, the message says "Set HARNESS_OWNER", the CSV is unchanged.
 - **C89** (AC33) GitHub answers 401: exit code 1, the message says the token was refused, the CSV is
   unchanged.
 - **C90** (AC33) GitHub answers 429, or 403 with `x-ratelimit-remaining: 0`: exit code 1, the message says when
   the limit resets, the CSV is unchanged.
 - **C91** (AC32) A malformed summary line (`harness-review v1 project=vaikhari blocking=two`) is ignored: review_runs `0`,
   blocking_first empty.
-- **C92** (AC32) A reaction or reply from anyone other than the owner does not judge a finding.
+- **C92** (AC32) A `valid` or `invalid` comment from anyone other than the owner does not judge a finding.
 - **C93** (AC32) A summary line from an account other than the bots and the owner is ignored.
 - **C94** (AC32) One failed check run on the first commit, even if a later commit passed: ci_first_pass
   `false`.

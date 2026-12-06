@@ -59,10 +59,19 @@ class GitHubClient:
             timeout=30.0,
         )
 
+    @property
+    def repository(self) -> str:
+        return self._repo
+
     def comments(self, pr: int) -> list[Comment]:
         items = self._pages(f"/repos/{self._repo}/issues/{pr}/comments")
         return [
-            Comment(id=int(item["id"]), body=str(item.get("body") or ""), author=_login(item))
+            Comment(
+                id=int(item["id"]),
+                body=str(item.get("body") or ""),
+                author=_login(item),
+                created_at=str(item.get("created_at") or ""),
+            )
             for item in items
         ]
 
@@ -88,11 +97,31 @@ class GitHubClient:
             labels=tuple(str(label["name"]) for label in labels),
         )
 
-    def _pages(self, path: str) -> list[dict[str, Any]]:
+    def pages(self, path: str, params: dict[str, str] | None = None) -> list[dict[str, Any]]:
+        """Every item of a list endpoint, page by page."""
+        return self._pages(path, params)
+
+    def get(self, path: str, params: dict[str, str] | None = None) -> Any:
+        response = self._http.get(path, params=params)
+        _raise_for(response)
+        return response.json()
+
+    def get_text(self, path: str, params: dict[str, str] | None = None) -> str | None:
+        """A file's raw text through the contents API, or None if it does not exist."""
+        response = self._http.get(
+            path, params=params, headers={"Accept": "application/vnd.github.raw+json"}
+        )
+        if response.status_code == 404:
+            return None
+        _raise_for(response)
+        return response.text
+
+    def _pages(self, path: str, params: dict[str, str] | None = None) -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = []
         page = 1
         while True:
-            response = self._http.get(path, params={"per_page": PAGE_SIZE, "page": page})
+            query = {**(params or {}), "per_page": str(PAGE_SIZE), "page": str(page)}
+            response = self._http.get(path, params=query)
             _raise_for(response)
             batch = cast(list[dict[str, Any]], response.json())
             items.extend(batch)
