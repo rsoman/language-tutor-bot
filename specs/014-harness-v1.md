@@ -121,7 +121,8 @@ The technical plan breaks each AC into numbered checks.
 - **AC23** Every AI-built PR gets a walkthrough of every changed file, functional and technical,
   mapped to the ACs, with a copy in the owner's learning folder. A PR cannot be marked ready unless
   the walkthrough matches its latest code.
-- **AC24** Only the owner can pass a gate or merge.
+- **AC24** Only the owner can pass a gate or merge: gate commands from anyone else are ignored, and
+  no team member can merge.
 
 ### Bugs
 
@@ -134,8 +135,7 @@ The technical plan breaks each AC into numbered checks.
 
 - **AC27** The owner can run any single step, or run all steps up to the next gate, which says what
   the owner needs to do. Closed PRs and refused issues run nothing.
-- **AC28** Gate commands from anyone but the owner are ignored, and a command naming an unknown
-  finding replies with the open ones.
+- **AC28** A command naming an unknown finding changes nothing and replies with the open ones.
 - **AC29** Each team member can change only its own area. No team member can change the harness,
   its settings or the project rules. When in doubt the harness blocks.
 - **AC30** (v1.1) The pipeline starts when the owner labels an issue ready, runs one feature at a

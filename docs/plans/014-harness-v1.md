@@ -559,7 +559,7 @@ Numbered checks the engineer turns into Gherkin scenarios and tests.
 - **C42** (AC31) `uv run harness-step <step> <pr>` runs the step with `HARNESS_ROLE` set for its role,
   posts one run record with the token fields from the result message, and exits non-zero without
   posting if the run produced no result message.
-- **C43** (AC28) `/approve-spec`, `/approve-design`, `/uphold`, `/dismiss` and `/allow-test-change` from
+- **C43** (AC24) `/approve-spec`, `/approve-design`, `/uphold`, `/dismiss` and `/allow-test-change` from
   anyone other than `HARNESS_OWNER` change nothing, and the next step says it ignored them.
 - **C44** (AC28) `/uphold` or `/dismiss` with an id that is not an open finding on the PR changes nothing
   and replies with the open ids.
@@ -597,6 +597,8 @@ Numbered checks the engineer turns into Gherkin scenarios and tests.
   frozen changed.
 - **C61** (AC12) The test guard passes when the only test changes after the freeze point are new test
   files or new tests added to existing files.
+- **C113** (AC24) No agent file, skill or workflow job can merge a PR: none grants a merge tool or
+  calls the merge API, and the harness tests check this.
 - **C62** (AC12) The test guard fails an `owner:ai` PR that has implementation commits but no recorded
   freeze point, and says so.
 
