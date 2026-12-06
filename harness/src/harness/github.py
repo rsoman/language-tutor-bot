@@ -22,6 +22,7 @@ class Comment:
     id: int
     body: str
     author: str
+    created_at: str = ""
 
 
 @dataclass(frozen=True)
