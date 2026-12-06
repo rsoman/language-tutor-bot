@@ -47,7 +47,10 @@ READ_ONLY = {
 }
 # Programs that run inline code given with -c or -e.
 INTERPRETERS = {"python", "python3", "bash", "sh", "zsh", "node", "perl", "ruby"}
-SEGMENT = re.compile(r"&&|\|\||;|\|")
+# Command separators: && || ; | & and newlines. A single & also starts a background command.
+SEGMENT = re.compile(r"&&|\|\||;|\||&|\n")
+# Command substitution runs a hidden command anywhere in a line: always blocked.
+SUBSTITUTION = re.compile(r"\$\(|`")
 REDIRECT = re.compile(r"(?:^|[^<0-9&])\d*>>?\s*('[^']*'|\"[^\"]*\"|[^\s;&|]+)")
 
 
@@ -101,15 +104,19 @@ def _check_write(role: str, target: Path, project: Project) -> Decision:
 def _check_command(role: str, command: str, project: Project) -> Decision:
     """Best-effort shell check; when in doubt it blocks (AC29).
 
-    Each segment (split on ;, &&, ||, |) is checked from the folder the earlier `cd`s lead to:
+    Each segment (split on ;, &&, ||, |, & and newlines) is checked from the folder the earlier
+    `cd`s lead to:
     - interpreters with inline code (python -c, bash -c, node -e...) are blocked if the code
       names a protected path at all;
-    - read-only commands (cat, grep, git log...) and the harness's own commands may name
+    - command substitution, $(...) or backticks, is always blocked;
+    - read-only commands (cat, grep, ls...) and the harness's own commands may name
       protected paths, but may not redirect output into them;
     - any other command is blocked if any of its words points into a protected path.
     """
     if role not in project.role_writes:
         return Decision(False, f"Unknown role '{role}': commands are blocked.")
+    if SUBSTITUTION.search(command):
+        return Decision(False, "Command substitution ($(...) or backticks) is blocked.")
     cwd = project.root
     for segment in SEGMENT.split(command):
         try:

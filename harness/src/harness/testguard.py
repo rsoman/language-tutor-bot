@@ -69,7 +69,9 @@ def _only_appended(repo: Path, freeze: str, head: str, path: str) -> bool:
     """
     before = _git(repo, "show", f"{freeze}:{path}")
     after = _git(repo, "show", f"{head}:{path}")
-    return len(after) > len(before) and after.startswith(before)
+    # A frozen file without a final newline would let text be added to its last line.
+    whole_lines = before == "" or before.endswith("\n")
+    return whole_lines and len(after) > len(before) and after.startswith(before)
 
 
 def main() -> None:
