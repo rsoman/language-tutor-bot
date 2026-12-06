@@ -236,6 +236,36 @@ labelled `follow-up` and links it), or `reject: <reason>`. Details (owner, 2026-
   over, or close it.
 - Frozen tests may change only if the owner comments `/allow-test-change` (enforced by CI, below).
 
+### Keeping the loop deterministic (owner, 2026-12-06)
+
+The agents cannot be made deterministic, but the loop can: scripts in `harness/`, not LLMs, decide
+what counts, and an LLM finding may block only with evidence. Claude writes these scripts in the
+v1 code PR, in an ordinary session (no `HARNESS_ROLE`), test first, and no agent role can change
+them afterwards (the hook blocks `harness/`).
+
+1. **Finding ledger.** One record per finding: id, step, round, severity, confidence, rule cited,
+   file and line, evidence, status (`open`, `accepted`, `deferred`, `disputed`, `upheld`,
+   `dismissed`, `resolved`), and the engineer's reply. Stored as one JSON block in a single PR
+   comment (`<!-- vaikhari-ledger v1 ... -->`) that only the harness edits, so it needs no new
+   storage. Agents read and change it only through `uv run harness-ledger` subcommands, which
+   validate every change against a schema and the allowed status moves.
+2. **Evidence check.** Reviewer and QA agents hand their findings to the harness as JSON, not as
+   free text. Before anything is posted, the harness downgrades to non-blocking any blocking finding
+   that cites no B rule, spec AC or ADR, or that claims a bug without a concrete input or failing
+   test, and any `low` confidence finding. It also applies the round 2 "untouched code" rule, using
+   the diff since the previous review.
+3. **Accepted bugs become tests.** For an accepted finding marked as a bug, the engineer's fix must
+   add a test that fails before the fix; the harness refuses to mark it `resolved` otherwise.
+4. **Oscillation stop.** Before each re-review, the harness checks whether the latest fix reverts
+   lines changed by an earlier fix in the PR, or whether a `resolved` finding was raised again. If
+   so, it stops the loop with `ai:stuck` and a comment naming the lines or finding, without running
+   another round.
+5. **Ratchet (monthly, by hand).** When the same kind of finding recurs across PRs, turn it into a
+   lint rule or a test. The metrics review lists finding kinds that appeared on 3 or more PRs.
+
+Watch in the metrics: rounds per PR, blocking findings per round (should only fall), oscillation
+stops, and downgrades.
+
 ### Design (designer, only for specs that change screens)
 
 After gate 1, the designer adds or updates artboards in the existing claude.ai design canvas (owner's
@@ -400,8 +430,9 @@ later dismissed, which the script reports as a count next to the token totals.
 
 ### Metrics script
 
-A small Python project in `harness/` with two commands, `harness-metrics` (below) and
-`harness-step` (the run wrapper above), plus the hook and test guard logic (its own `pyproject.toml`; uv, pytest, pytest-bdd, httpx,
+A small Python project in `harness/` with three commands, `harness-metrics` (below),
+`harness-step` (the run wrapper above) and `harness-ledger` (the finding ledger), plus the hook,
+test guard, evidence check and oscillation logic (its own `pyproject.toml`; uv, pytest, pytest-bdd, httpx,
 ruff, pyright; no new tech). Command: `uv run harness-metrics --repo rsoman/language-tutor-bot`.
 It reads `GITHUB_TOKEN` from the environment (for example `GITHUB_TOKEN=$(gh auth token)`), reads all
 pull requests through the GitHub REST API, and writes `metrics/prs.csv` at the repository root, one
@@ -561,85 +592,106 @@ The engineer turns these into Gherkin at build time.
 - **AC62** The test guard fails an `owner:ai` PR that has implementation commits but no recorded
   freeze point, and says so.
 
+### Deterministic loop
+
+- **AC63** `harness-ledger` refuses a change that breaks the schema or an allowed status move (for
+  example `dismissed` to `open`), and leaves the ledger unchanged.
+- **AC64** The ledger comment is created on the first finding and updated in place afterwards; a
+  second ledger comment is never created.
+- **AC65** A blocking finding with no cited rule, AC or ADR is posted as non-blocking, with a note
+  saying why.
+- **AC66** A blocking finding marked as a bug without a concrete input or failing test is posted as
+  non-blocking.
+- **AC67** A `low` confidence finding is always posted as non-blocking.
+- **AC68** In round 2, a finding on lines the fixes did not change is posted as non-blocking unless
+  it is a bug with evidence or a security finding.
+- **AC69** An accepted bug finding cannot move to `resolved` unless the fix adds a test that failed
+  on the commit before the fix.
+- **AC70** A fix that reverts lines changed by an earlier fix in the same PR stops the loop with
+  `ai:stuck` and names the lines; no further review runs.
+- **AC71** A finding matching a `resolved` one (same rule, file and line range) stops the loop the
+  same way.
+- **AC72** The metrics script lists finding kinds (rule cited) seen on 3 or more PRs.
+
 ### Metrics script
 
 Positive:
 
-- **AC63** A merged PR labelled `owner:ai`, opened 2026-12-01T10:00:00Z and merged
+- **AC73** A merged PR labelled `owner:ai`, opened 2026-12-01T10:00:00Z and merged
   2026-12-01T13:30:00Z with 120 additions and 30 deletions, becomes one row with owner `ai`, state
   `merged`, lead_time_hours `3.5` and changed_lines `150`.
-- **AC64** Rows are sorted by PR number (PRs 7, 3, 12 give rows 3, 7, 12).
-- **AC65** With two review summary lines, `blocking=2 nonblocking=3` then `blocking=0 nonblocking=1`,
+- **AC74** Rows are sorted by PR number (PRs 7, 3, 12 give rows 3, 7, 12).
+- **AC75** With two review summary lines, `blocking=2 nonblocking=3` then `blocking=0 nonblocking=1`,
   the row has review_runs `2`, blocking_first `2`, nonblocking_first `3`.
-- **AC66** Findings are judged by the rule above: one accepted by the engineer, one dismissed by the
+- **AC76** Findings are judged by the rule above: one accepted by the engineer, one dismissed by the
   owner, one with the owner's thumbs up, one with no answer give findings_valid `2`,
   findings_invalid `1`, findings_unjudged `1`.
-- **AC67** An issue labelled `escaped-defect` whose body says `Defect from #12` gives row 12
+- **AC77** An issue labelled `escaped-defect` whose body says `Defect from #12` gives row 12
   escaped_defects `1`.
-- **AC68** Run records `role=engineer turns=20 duration_s=300` and `role=lead-engineer turns=10
+- **AC78** Run records `role=engineer turns=20 duration_s=300` and `role=lead-engineer turns=10
   duration_s=1500` give ai_runs `2`, turns_eng `20`, turns_lead `10`, ai_duration_min `30.0`.
-- **AC69** Run records with token fields fill the per-role and per-step token columns,
+- **AC79** Run records with token fields fill the per-role and per-step token columns,
   `cache_read_share` and `est_usd_total`.
-- **AC70** On a PR with `/review` round 1 and 2, one `/fix` and one run that ended `stuck`, only
+- **AC80** On a PR with `/review` round 1 and 2, one `/fix` and one run that ended `stuck`, only
   the round 2 review, the fix and the stuck run count towards `tokens_rework` and `est_usd_rework`.
-- **AC71** A PR whose spec lists AC1 to AC35 has ac_count `7`; a PR with no spec file has an empty
+- **AC81** A PR whose spec lists AC1 to AC35 has ac_count `7`; a PR with no spec file has an empty
   ac_count.
-- **AC72** Run records with two different `harness` hashes give both in harness_versions, in
+- **AC82** Run records with two different `harness` hashes give both in harness_versions, in
   first-seen order.
-- **AC73** A run record without token fields (older format) still counts for runs, turns and
+- **AC83** A run record without token fields (older format) still counts for runs, turns and
   duration, and leaves the token columns empty rather than zero.
-- **AC74** Every check run on the PR's first commit succeeded, skipped or was neutral:
+- **AC84** Every check run on the PR's first commit succeeded, skipped or was neutral:
   ci_first_pass `true`.
-- **AC75** Three commits before the first review summary and two after: rework_commits `2`.
-- **AC76** Test-review and QA lines fill test_review_blocking_first, qa_runs and qa_blocking_first.
-- **AC77** Two `accept` and one `reject` triage replies, one `/uphold` and one `/dismiss` give
+- **AC85** Three commits before the first review summary and two after: rework_commits `2`.
+- **AC86** Test-review and QA lines fill test_review_blocking_first, qa_runs and qa_blocking_first.
+- **AC87** Two `accept` and one `reject` triage replies, one `/uphold` and one `/dismiss` give
   findings_accepted `2`, findings_rejected `1`, disputes_upheld `1`, disputes_dismissed `1`.
 
 Negative:
 
-- **AC78** No `GITHUB_TOKEN`: exit code 2, the message says "Set GITHUB_TOKEN", the CSV is unchanged.
-- **AC79** GitHub answers 401: exit code 1, the message says the token was refused, the CSV is
+- **AC88** No `GITHUB_TOKEN`: exit code 2, the message says "Set GITHUB_TOKEN", the CSV is unchanged.
+- **AC89** GitHub answers 401: exit code 1, the message says the token was refused, the CSV is
   unchanged.
-- **AC80** GitHub answers 429, or 403 with `x-ratelimit-remaining: 0`: exit code 1, the message says when
+- **AC90** GitHub answers 429, or 403 with `x-ratelimit-remaining: 0`: exit code 1, the message says when
   the limit resets, the CSV is unchanged.
-- **AC81** A malformed summary line (`vaikhari-review v1 blocking=two`) is ignored: review_runs `0`,
+- **AC91** A malformed summary line (`vaikhari-review v1 blocking=two`) is ignored: review_runs `0`,
   blocking_first empty.
-- **AC82** A reaction or reply from anyone other than the owner does not judge a finding.
-- **AC83** A summary line from an account other than the bots and the owner is ignored.
-- **AC84** One failed check run on the first commit, even if a later commit passed: ci_first_pass
+- **AC92** A reaction or reply from anyone other than the owner does not judge a finding.
+- **AC93** A summary line from an account other than the bots and the owner is ignored.
+- **AC94** One failed check run on the first commit, even if a later commit passed: ci_first_pass
   `false`.
 
 Edge:
 
-- **AC85** An open PR has state `open` and an empty lead_time_hours; a PR closed without merging has
+- **AC95** An open PR has state `open` and an empty lead_time_hours; a PR closed without merging has
   state `closed` and an empty lead_time_hours.
-- **AC86** A PR with no owner label has an empty owner.
-- **AC87** A PR with both owner labels stops the run with exit code 1, names the PR, and leaves the
+- **AC96** A PR with no owner label has an empty owner.
+- **AC97** A PR with both owner labels stops the run with exit code 1, names the PR, and leaves the
   CSV unchanged.
-- **AC88** 130 PRs over two API pages give 130 rows; no PRs give only the header row.
-- **AC89** No check runs on the first commit: ci_first_pass empty.
-- **AC90** A title with commas and quotes (`Fix "login", again`) reads back unchanged from the CSV.
+- **AC98** 130 PRs over two API pages give 130 rows; no PRs give only the header row.
+- **AC99** No check runs on the first commit: ci_first_pass empty.
+- **AC100** A title with commas and quotes (`Fix "login", again`) reads back unchanged from the CSV.
 
 ### Automation (v1.1, checked live on `main` with throwaway issues)
 
-- **AC91** The `ready` label from `HARNESS_OWNER` runs `/spec`; from anyone else, or with
+- **AC101** The `ready` label from `HARNESS_OWNER` runs `/spec`; from anyone else, or with
   `HARNESS_ENABLED` off, nothing runs.
-- **AC92** For a spec that changes screens, `/approve-spec` runs nothing more and the PR waits for
+- **AC102** For a spec that changes screens, `/approve-spec` runs nothing more and the PR waits for
   `/approve-design`. Otherwise `/approve-spec` (or `/approve-design`) from `HARNESS_OWNER` runs tests, test review, triage, implement, review, QA and
   triage as separate jobs.
-- **AC93** Two features started together run one after the other.
-- **AC94** `review.yml` does not review PRs labelled `owner:ai`.
-- **AC95** Every job leaves a run record with token fields. The first three live features also record by hand how much
+- **AC103** Two features started together run one after the other.
+- **AC104** `review.yml` does not review PRs labelled `owner:ai`.
+- **AC105** Every job leaves a run record with token fields. The first three live features also record by hand how much
   of the 5-hour subscription window they used.
 
 ### Design (v1.1)
 
-- **AC96** `/design` adds an artboard per screen state the ACs name, at three breakpoints, and writes
+- **AC106** `/design` adds an artboard per screen state the ACs name, at three breakpoints, and writes
   the canvas link and version id into the spec.
-- **AC97** `/design` on a spec with no screen changes does nothing and says so.
-- **AC98** `/design-check` posts `Q` findings for differences, citing the artboard and breakpoint,
+- **AC107** `/design` on a spec with no screen changes does nothing and says so.
+- **AC108** `/design-check` posts `Q` findings for differences, citing the artboard and breakpoint,
   and its QA summary line.
-- **AC99** The CI design checks fail a build with a hard-coded colour, horizontal overflow at any
+- **AC109** The CI design checks fail a build with a hard-coded colour, horizontal overflow at any
   breakpoint, or an AC-named element missing.
 
 ## Non-behavioural criteria
@@ -676,6 +728,9 @@ Edge:
 - Findings loop with engineer accept or reject, owner rules on disputes, max 2 rounds (owner, 2026-12-05).
 - Sonnet for every agent on Pro; revisit Opus for the reviewer after usage data (owner, 2026-12-05).
 - The lead engineer reviews scenarios and tests before any code (owner, 2026-12-05).
+- Deterministic loop: script-kept finding ledger, evidence check that downgrades unsupported
+  blocking findings, accepted bugs become tests, oscillation stop, monthly ratchet; Claude writes
+  the scripts in `harness/` (owner, 2026-12-06).
 - Triage: every finding answered, defer opens a follow-up issue, rejections cite evidence and go
   to the owner, disputes do not stall fixes, no moving goalposts, stuck PRs need the owner's
   `/fix` per extra round (owner, 2026-12-06).
