@@ -51,6 +51,8 @@ ROLE_VARIABLE = "HARNESS_ROLE"
 INTERPRETERS = {"python", "python3", "bash", "sh", "zsh", "node", "perl", "ruby"}
 # Command separators: && || ; | & and newlines. A single & also starts a background command.
 SEGMENT = re.compile(r"&&|\|\||;|\||&|\n")
+# Merging is the owner's gate (AC24): no role may merge a PR or push to the default branch.
+MERGE = re.compile(r"gh\s+pr\s+merge|/merge\b|auto_merge|git\s+push\b.*\bmain\b")
 # Command substitution runs a hidden command anywhere in a line: always blocked.
 SUBSTITUTION = re.compile(r"\$\(|`")
 REDIRECT = re.compile(r"(?:^|[^<0-9&])\d*>>?\s*('[^']*'|\"[^\"]*\"|[^\s;&|]+)")
@@ -114,12 +116,15 @@ def _check_command(role: str, command: str, project: Project) -> Decision:
     - read-only commands (cat, grep, ls...) and the harness's own commands may name
       protected paths, but may not redirect output into them;
     - any other command is blocked if any of its words points into a protected path;
-    - no command may mention HARNESS_ROLE, so an agent cannot drop its own role.
+    - no command may mention HARNESS_ROLE, so an agent cannot drop its own role;
+    - no command may merge a PR or push to main (AC24).
     """
     if role not in project.role_writes:
         return Decision(False, f"Unknown role '{role}': commands are blocked.")
     if ROLE_VARIABLE in command:
         return Decision(False, f"Commands may not touch {ROLE_VARIABLE}: the role is fixed.")
+    if MERGE.search(command):
+        return Decision(False, "Only the owner merges (AC24): merges and pushes to main blocked.")
     if SUBSTITUTION.search(command):
         return Decision(False, "Command substitution ($(...) or backticks) is blocked.")
     cwd = project.root

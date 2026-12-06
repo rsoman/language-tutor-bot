@@ -18,3 +18,17 @@ description: Review a Vaikhari pull request or local diff against the project ru
    or is a real bug or security hole.
 6. Do not report what ruff, pyright, ESLint or Prettier already enforce.
 7. If you are not sure a finding is real, say so and mark it non-blocking.
+
+## As a harness step (`/review <pr>` with `HARNESS_ROLE=lead-engineer`)
+
+Follow `.claude/agents/lead-engineer.md` as well. Spec 014 AC14, AC16; plan C25 to C29.
+
+- The AC-to-scenario check was done in `/review-tests`; here check the code, the plan, the ADRs, the
+  `docs/system/` and `docs/product/` pages for drift, and that the test guard passed.
+- Finding ids `R1`, `R2`...; file-specific ones also as inline comments. Each has a confidence
+  (`low` never blocks). At most 5 non-blocking. Breaking an accepted ADR is blocking; a clearly
+  simpler design is a non-blocking suggestion.
+- Round 2 and later: only the commits since the previous review, and for each earlier finding
+  whether it is resolved.
+- End the summary with `<!-- harness-review v1 project=<id> blocking=<n> nonblocking=<m> -->`,
+  and hand the findings to `uv run --project harness harness-ledger add <pr>`.
