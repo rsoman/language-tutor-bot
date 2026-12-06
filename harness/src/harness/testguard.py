@@ -13,7 +13,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from harness.github import GitHub
+from harness.github import Comment, GitHub
+from harness.owner import is_owner_comment
 from harness.paths import matches
 from harness.project import Project, ProjectConfigError, load_project
 from harness.runrecord import read_run_records
@@ -93,9 +94,7 @@ def check_pr(
         return GuardResult(True, "Not an AI-built PR (no owner:ai label); not guarded.")
     comments = github.comments(pr)
     protected = _protected_changes(repo, project, base, pull.head_sha)
-    if protected and not any(
-        c.author == owner and c.body.strip().startswith("/allow-protected-change") for c in comments
-    ):
+    if protected and not _owner_said(comments, owner, "/allow-protected-change"):
         return GuardResult(
             False,
             "AI-built PR changes protected paths: "
@@ -104,14 +103,17 @@ def check_pr(
         )
     records = read_run_records(comments, project=project.id, trusted=trusted)
     freezes = [str(r.fields["freeze"]) for r in records if "freeze" in r.fields]
-    allowed = any(
-        c.author == owner and c.body.strip().startswith("/allow-test-change") for c in comments
-    )
+    allowed = _owner_said(comments, owner, "/allow-test-change")
     if not freezes:
         if not _implementation_commits(repo, base, pull.head_sha):
             return GuardResult(True, "No implementation commits yet; nothing to guard.")
         return check_tests(repo, project, freeze=None, head=pull.head_sha, allowed=allowed)
     return check_tests(repo, project, freeze=freezes[-1], head=pull.head_sha, allowed=allowed)
+
+
+def _owner_said(comments: list[Comment], owner: str, command: str) -> bool:
+    """The owner, not Claude under the owner's login, posted the command (AC12)."""
+    return any(is_owner_comment(c, owner) and c.body.strip().startswith(command) for c in comments)
 
 
 def _protected_changes(repo: Path, project: Project, base: str, head: str) -> list[str]:

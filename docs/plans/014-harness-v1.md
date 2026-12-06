@@ -327,6 +327,12 @@ reproduction test keeps it from coming back.
 `/approve-spec` (and names approvals it ignored from others), `/implement` needs no open blocking
 `T` finding.
 
+Owner commands (gates, `/allow-test-change`, `/allow-protected-change`, `valid R3`/`invalid R3`)
+count only from the `HARNESS_OWNER` login and only without Claude Code's footer: in v1 manual runs
+Claude posts with the owner's token, and every Claude comment carries that footer. The guard also
+blocks any role command that contains an owner command. Both are best effort; in v1.1 the roles
+post as `claude[bot]`, which closes the gap.
+
 | Gate | Owner action |
 |---|---|
 | 1. ACs approved | comment `/approve-spec` on the spec PR |

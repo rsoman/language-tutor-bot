@@ -25,6 +25,7 @@ from typing import Protocol
 from harness.github import Comment, GitHubError
 from harness.ledger import Finding, Ledger, LedgerError
 from harness.markers import Marker, read_markers
+from harness.owner import is_owner_comment
 from harness.project import Project, ProjectConfigError, load_project
 
 COLUMNS: tuple[str, ...] = (
@@ -283,7 +284,7 @@ def _owner_judgements(comments: tuple[Comment, ...], owner: str) -> dict[str, st
     judged: dict[str, str] = {}
     for comment in comments:
         match = JUDGEMENT.match(comment.body)
-        if comment.author == owner and match:
+        if match and is_owner_comment(comment, owner):
             judged[match.group(2)] = match.group(1)
     return judged
 
