@@ -14,7 +14,7 @@ compaction loses detail that then gets re-read.
 
 ## Feature flow
 
-1. Spec-only PR with the scenarios (`testing.md`). Owner approves.
+1. Spec-only PR with the acceptance criteria (`testing.md`). Owner approves.
 2. Code PR: red tests first, then implementation, then refactor.
 3. Verify before push (below), open the PR from the template, assign the owner.
 4. Reviewer agent and owner review. Fixes go as new commits; no history rewrites on pushed work.

@@ -362,8 +362,14 @@ The last scenario replaces the ADR 0005 guard test: a unit test walks every rout
 schema and fails if one that is not on the public list answers anything but 401 without a token.
 
 Unit tests (pytest) cover what would make the feature file noisy: settings refuse to start without
-`TUTOR_NEON_AUTH_URL` outside `test`, issuer and audience are the URL's origin, and the 401 answer
-never contains the token or the failed check.
+`TUTOR_NEON_AUTH_URL` outside `test`, or with a URL that is not `https://` with a host (`http://`
+only for `localhost` and `127.0.0.1`); issuer and audience are the URL's origin; a token with
+algorithm `none` or `HS256` is refused before any key is fetched; `/docs`, `/redoc` and
+`/openapi.json` answer 404 in `prod` and 200 in `local`; and the 401 answer never contains the
+token or the failed check.
+
+Times in the scenarios ("within 5 seconds", "more than an hour ago") are on a fake clock that the
+test moves forward, never the real one.
 
 ## Non-behavioural criteria
 
@@ -373,7 +379,8 @@ never contains the token or the failed check.
 - [ ] Tokens never appear in logs or error answers.
 - [ ] The JWT library is a new dependency: one-line reason in the PR.
 - [ ] `public_stubs.py` and its guard test are removed; ADR 0005 is marked done.
-- [ ] OpenAPI declares the Bearer scheme, so generated frontend types and docs show it.
+- [ ] OpenAPI declares the Bearer scheme on protected routes only (not on `/health` or
+  `/languages`), so generated frontend types and the local API docs show it.
 
 ## Decisions
 
