@@ -16,6 +16,7 @@ from harness.project import load_project
         "cd backend && uv run pytest",
         "grep -rn TODO .claude/agents",
         "ls harness/src",
+        "uv run pytest 2>&1 | tail -3",
     ],
 )
 def test_everyday_commands_are_allowed(example_repo: Path, command: str) -> None:
@@ -36,6 +37,12 @@ def test_everyday_commands_are_allowed(example_repo: Path, command: str) -> None
         "cat a $(rm harness/x)",
         "ls `rm harness/x`",
         "cd harness\nrm x",
+        # Redirect operators that contain & or | (second review of #60).
+        "echo hi >& harness/x",
+        "echo hi >| harness/x",
+        "printf x >&.harness/project.toml",
+        "echo hi &> harness/x",
+        "echo hi &>> harness/x",
     ],
 )
 def test_writes_into_protected_paths_are_blocked(example_repo: Path, command: str) -> None:
