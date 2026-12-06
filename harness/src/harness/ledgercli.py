@@ -1,7 +1,37 @@
-"""harness-ledger: the only way agents change the finding ledger (spec 014 AC19 to AC22)."""
+"""harness-ledger: the only way agents change the finding ledger (spec 014 AC19 to AC22).
 
-from harness.github import GitHub
-from harness.project import Project
+    uv run harness-ledger show <pr>
+    uv run harness-ledger add <pr> < findings.json      (reviewer, QA)
+    uv run harness-ledger move <pr> <id> <status> [--reply TEXT] [--fix SHA --test PATH]
+
+`add` runs every finding through the evidence check and stops the loop (label ai:stuck) when a
+finding repeats a resolved one. `move` to resolved on a bug runs the regression check first.
+"""
+
+import argparse
+import json
+import subprocess
+import sys
+from dataclasses import asdict, replace
+from pathlib import Path
+from typing import Any, cast
+
+from harness.evidence import admit
+from harness.github import GitHub, GitHubError
+from harness.ledger import Finding, Ledger, LedgerError, save_ledger
+from harness.loopstop import check_regression, matches_resolved
+from harness.project import Project, ProjectConfigError, load_project
+from harness.runrecord import read_run_records
+
+STUCK = "ai:stuck"
+
+
+def load_ledger(github: GitHub, project: Project, pr: int) -> Ledger:
+    for _, body in github.list_comments(pr):
+        ledger = Ledger.from_comment(body, project=project.id)
+        if ledger is not None:
+            return ledger
+    return Ledger()
 
 
 def add_findings(
@@ -13,14 +43,142 @@ def add_findings(
     trusted: frozenset[str],
     changed: dict[str, list[tuple[int, int]]],
 ) -> int:
-    raise NotImplementedError
+    try:
+        items: Any = json.loads(findings_json)
+        if not isinstance(items, list):
+            raise LedgerError("Findings must be a JSON list")
+        ledger = load_ledger(github, project, pr)
+        records = read_run_records(github.comments(pr), project=project.id, trusted=trusted)
+        for item in cast(list[Any], items):
+            if not isinstance(item, dict):
+                raise LedgerError("Each finding must be a JSON object")
+            finding = Finding.from_dict(cast(dict[str, Any], item))
+            # The round comes from the run records, not from the agent's own claim.
+            round_number = 1 + sum(1 for r in records if r.fields["step"] == finding.step)
+            repeat = matches_resolved(ledger, finding)
+            if repeat:
+                github.add_labels(pr, [STUCK])
+                github.create_comment(
+                    pr, f"Loop stopped: {repeat} Owner: `/fix` for one more round."
+                )
+                return 1
+            admitted = admit(finding, round_number=round_number, changed=changed)
+            ledger = ledger.add(replace(admitted, round=round_number))
+    except (json.JSONDecodeError, LedgerError, TypeError) as error:
+        print(f"Ledger unchanged: {error}", file=sys.stderr)
+        return 1
+    save_ledger(github, pr=pr, ledger=ledger, project=project.id)
+    return 0
 
 
 def move_finding(
-    github: GitHub, project: Project, *, pr: int, finding_id: str, status: str, reply: str
+    github: GitHub,
+    project: Project,
+    *,
+    pr: int,
+    finding_id: str,
+    status: str,
+    reply: str,
+    repo: Path | None = None,
+    fix_sha: str | None = None,
+    test_path: str | None = None,
 ) -> int:
-    raise NotImplementedError
+    ledger = load_ledger(github, project, pr)
+    checked = False
+    try:
+        finding = ledger.get(finding_id)
+        if status == "resolved" and finding.bug:
+            if repo is None or fix_sha is None or test_path is None:
+                raise LedgerError(f"{finding_id} is a bug: give --fix SHA and --test PATH")
+            result = check_regression(repo, project, fix_sha=fix_sha, test_path=test_path)
+            if not result.passed:
+                raise LedgerError(result.message)
+            checked = True
+        ledger = ledger.move(finding_id, status, reply=reply, regression_checked=checked)
+    except LedgerError as error:
+        print(f"Ledger unchanged: {error}", file=sys.stderr)
+        return 1
+    save_ledger(github, pr=pr, ledger=ledger, project=project.id)
+    return 0
+
+
+def changed_since(repo: Path, base: str | None) -> dict[str, list[tuple[int, int]]]:
+    """Line ranges changed in each file since base (the head of the previous review)."""
+    if not base:
+        return {}
+    diff = subprocess.run(  # noqa: S603 (fixed git arguments, no shell)
+        ["git", "-C", str(repo), "diff", "--unified=0", f"{base}..HEAD"],  # noqa: S607
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    changed: dict[str, list[tuple[int, int]]] = {}
+    current = ""
+    for line in diff.splitlines():
+        if line.startswith("+++ b/"):
+            current = line[6:]
+        elif line.startswith("@@") and current:
+            new = line.split(" ")[2].lstrip("+")
+            start, _, count = new.partition(",")
+            length = int(count) if count else 1
+            if length:
+                changed.setdefault(current, []).append((int(start), int(start) + length - 1))
+    return changed
 
 
 def main() -> None:
-    raise NotImplementedError
+    from harness.step import client_for, trusted_accounts
+
+    parser = argparse.ArgumentParser(prog="harness-ledger")
+    commands = parser.add_subparsers(dest="command", required=True)
+    show = commands.add_parser("show")
+    show.add_argument("pr", type=int)
+    add = commands.add_parser("add")
+    add.add_argument("pr", type=int)
+    move = commands.add_parser("move")
+    move.add_argument("pr", type=int)
+    move.add_argument("finding_id")
+    move.add_argument("status")
+    move.add_argument("--reply", default="")
+    move.add_argument("--fix")
+    move.add_argument("--test")
+    args = parser.parse_args()
+    root = Path.cwd()
+    try:
+        project = load_project(root)
+        github = client_for(project)
+        if args.command == "show":
+            ledger = load_ledger(github, project, args.pr)
+            print(json.dumps([asdict(f) for f in ledger.findings], indent=1))
+            code = 0
+        elif args.command == "add":
+            trusted = trusted_accounts(project)
+            records = read_run_records(
+                github.comments(args.pr), project=project.id, trusted=trusted
+            )
+            reviews = [r for r in records if r.fields["step"] in ("review", "qa")]
+            base = str(reviews[-1].fields.get("head", "")) if reviews else None
+            code = add_findings(
+                github,
+                project,
+                pr=args.pr,
+                findings_json=sys.stdin.read(),
+                trusted=trusted,
+                changed=changed_since(root, base if base != "none" else None),
+            )
+        else:
+            code = move_finding(
+                github,
+                project,
+                pr=args.pr,
+                finding_id=args.finding_id,
+                status=args.status,
+                reply=args.reply,
+                repo=root,
+                fix_sha=args.fix,
+                test_path=args.test,
+            )
+    except (ProjectConfigError, GitHubError) as error:
+        print(error, file=sys.stderr)
+        code = 1
+    sys.exit(code)

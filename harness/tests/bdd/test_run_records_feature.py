@@ -110,8 +110,16 @@ def existing_record(github: FakeGitHub, state: dict[str, object], step: str) -> 
 
 def _test_finding(blocking: bool) -> Finding:
     return Finding(
-        id="T1", step="review-tests", round=1, blocking=blocking, confidence="high",
-        rule="AC3", file=None, line_start=None, line_end=None, evidence="AC3 has no scenario",
+        id="T1",
+        step="review-tests",
+        round=1,
+        blocking=blocking,
+        confidence="high",
+        rule="AC3",
+        file=None,
+        line_start=None,
+        line_end=None,
+        evidence="AC3 has no scenario",
     )
 
 
@@ -159,7 +167,10 @@ def run_record_count(github: FakeGitHub, count: int) -> None:
 def record_fields(github: FakeGitHub, role: str, step: str, number: str, outcome: str) -> None:
     fields = _records(github)[-1].fields
     assert (fields["role"], fields["step"], fields["round"], fields["outcome"]) == (
-        role, step, int(number), outcome,
+        role,
+        step,
+        int(number),
+        outcome,
     )
 
 
@@ -172,7 +183,10 @@ def record_fields(github: FakeGitHub, role: str, step: str, number: str, outcome
 def record_tokens(github: FakeGitHub, tin: str, tout: str, cread: str, cwrite: str) -> None:
     fields = _records(github)[-1].fields
     assert (fields["in"], fields["out"], fields["cache_read"], fields["cache_write"]) == (
-        int(tin), int(tout), int(cread), int(cwrite),
+        int(tin),
+        int(tout),
+        int(cread),
+        int(cwrite),
     )
 
 

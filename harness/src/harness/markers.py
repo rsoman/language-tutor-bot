@@ -17,6 +17,11 @@ SCHEMAS: dict[str, dict[str, type]] = {
     "qa": {"blocking": int, "nonblocking": int},
     "test-review": {"blocking": int, "nonblocking": int},
     "walkthrough": {"head": str},
+    "run": {"role": str, "step": str, "round": int, "outcome": str},
+}
+# Fields that may be missing (older records), but must be whole numbers when present.
+OPTIONAL_INTS: dict[str, tuple[str, ...]] = {
+    "run": ("turns", "duration_s", "in", "out", "cache_read", "cache_write"),
 }
 
 
@@ -36,14 +41,21 @@ def read_markers(text: str, *, kind: str, project: str) -> list[Marker]:
         pairs = dict(PAIR.findall(match.group(2)))
         if pairs.pop("project", None) != project:
             continue
-        fields = _typed(pairs, SCHEMAS.get(kind, {}))
+        fields = _typed(pairs, SCHEMAS.get(kind, {}), OPTIONAL_INTS.get(kind, ()))
         if fields is not None:
             found.append(Marker(kind=kind, project=project, fields=fields))
     return found
 
 
-def _typed(pairs: dict[str, str], schema: dict[str, type]) -> dict[str, int | float | str] | None:
+def _typed(
+    pairs: dict[str, str], schema: dict[str, type], optional_ints: tuple[str, ...]
+) -> dict[str, int | float | str] | None:
     fields: dict[str, int | float | str] = dict(pairs)
+    for name in optional_ints:
+        if name in pairs:
+            if not pairs[name].isdigit():
+                return None
+            fields[name] = int(pairs[name])
     for name, kind in schema.items():
         raw = pairs.get(name)
         if raw is None:

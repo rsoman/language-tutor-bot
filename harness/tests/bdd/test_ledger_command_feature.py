@@ -38,15 +38,26 @@ def _project(state: dict[str, object]) -> Project:
 
 def _finding(finding_id: str, rule: str | None, file: str | None = None, line: int | None = None):
     return {
-        "id": finding_id, "step": "review", "round": 1, "blocking": True,
-        "confidence": "high", "rule": rule, "file": file, "line_start": line,
-        "line_end": line, "evidence": "example evidence",
+        "id": finding_id,
+        "step": "review",
+        "round": 1,
+        "blocking": True,
+        "confidence": "high",
+        "rule": rule,
+        "file": file,
+        "line_start": line,
+        "line_end": line,
+        "evidence": "example evidence",
     }
 
 
 def _add(github: FakeGitHub, state: dict[str, object], finding: dict[str, object]) -> None:
     state["exit"] = add_findings(
-        github, _project(state), pr=7, findings_json=json.dumps([finding]), trusted=TRUSTED,
+        github,
+        _project(state),
+        pr=7,
+        findings_json=json.dumps([finding]),
+        trusted=TRUSTED,
         changed={},
     )
 
@@ -74,7 +85,11 @@ def add_on_line(
     _add(github, state, _finding(finding_id, rule, file, line))
 
 
-@given(parsers.parse('the ledger has "{finding_id}" citing "{rule}" on "{file}" line {line:d}, resolved'))
+@given(
+    parsers.parse(
+        'the ledger has "{finding_id}" citing "{rule}" on "{file}" line {line:d}, resolved'
+    )
+)
 def resolved(github: FakeGitHub, finding_id: str, rule: str, file: str, line: int) -> None:
     old = Finding.from_dict(_finding(finding_id, rule, file, line))
     ledger = Ledger().add(old).move(finding_id, "accepted").move(finding_id, "resolved")
@@ -82,7 +97,9 @@ def resolved(github: FakeGitHub, finding_id: str, rule: str, file: str, line: in
 
 
 @when(parsers.parse('the engineer moves "{finding_id}" to "{status}"'))
-def engineer_moves(github: FakeGitHub, state: dict[str, object], finding_id: str, status: str) -> None:
+def engineer_moves(
+    github: FakeGitHub, state: dict[str, object], finding_id: str, status: str
+) -> None:
     state["exit"] = move_finding(
         github, _project(state), pr=7, finding_id=finding_id, status=status, reply="done"
     )
@@ -108,9 +125,7 @@ def shows_status(github: FakeGitHub, finding_id: str, status: str) -> None:
 
 @then(parsers.parse("PR {pr:d} has {count:d} ledger comment with {findings:d} findings"))
 def one_comment(github: FakeGitHub, count: int, findings: int) -> None:
-    ledgers = [
-        Ledger.from_comment(body, project="example") for _, body in github.list_comments(7)
-    ]
+    ledgers = [Ledger.from_comment(body, project="example") for _, body in github.list_comments(7)]
     found = [ledger for ledger in ledgers if ledger is not None]
     assert len(found) == count
     assert len(found[0].findings) == findings

@@ -90,7 +90,12 @@ def relabel(github: FakeGitHub, label: str) -> None:
 @when(parsers.parse("the test guard checks PR {pr:d}"), target_fixture="result")
 def guard_checks(repo: Path, github: FakeGitHub, state: dict[str, str], pr: int) -> GuardResult:
     return check_pr(
-        repo, load_project(repo), github, pr=pr, base=state["base"], owner=OWNER,
+        repo,
+        load_project(repo),
+        github,
+        pr=pr,
+        base=state["base"],
+        owner=OWNER,
         trusted=frozenset({BOT, OWNER}),
     )
 

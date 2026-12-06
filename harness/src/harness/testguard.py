@@ -7,6 +7,7 @@ point fails, because its tests were never reviewed.
 """
 
 import argparse
+import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -15,6 +16,7 @@ from pathlib import Path
 from harness.github import GitHub
 from harness.paths import matches
 from harness.project import Project, ProjectConfigError, load_project
+from harness.runrecord import read_run_records
 
 
 @dataclass(frozen=True)
@@ -71,23 +73,44 @@ def _only_additions(repo: Path, freeze: str, head: str, path: str) -> bool:
 def check_pr(
     repo: Path,
     project: Project,
-    github: "GitHub",
+    github: GitHub,
     *,
     pr: int,
     base: str,
     owner: str,
     trusted: frozenset[str],
 ) -> GuardResult:
-    raise NotImplementedError
+    """Guard an AI-built PR: freeze point from a trusted run record, permission from the owner."""
+    pull = github.pull_request(pr)
+    if "owner:ai" not in pull.labels:
+        return GuardResult(True, "Not an AI-built PR (no owner:ai label); not guarded.")
+    comments = github.comments(pr)
+    records = read_run_records(comments, project=project.id, trusted=trusted)
+    freezes = [str(r.fields["freeze"]) for r in records if "freeze" in r.fields]
+    allowed = any(
+        c.author == owner and c.body.strip().startswith("/allow-test-change") for c in comments
+    )
+    if not freezes:
+        if not _implementation_commits(repo, base, pull.head_sha):
+            return GuardResult(True, "No implementation commits yet; nothing to guard.")
+        return check_tests(repo, project, freeze=None, head=pull.head_sha, allowed=allowed)
+    return check_tests(repo, project, freeze=freezes[-1], head=pull.head_sha, allowed=allowed)
+
+
+def _implementation_commits(repo: Path, base: str, head: str) -> bool:
+    subjects = _git(repo, "log", "--format=%s", f"{base}..{head}").splitlines()
+    return any(s.startswith(("Implement", "Fix")) for s in subjects)
 
 
 def main() -> None:
+    from harness.step import client_for, trusted_accounts
+
     parser = argparse.ArgumentParser(description="Fail if frozen tests changed (spec 014 AC12).")
-    parser.add_argument("--freeze", help="commit SHA of the freeze point; omit if none recorded")
+    parser.add_argument("--pr", type=int, help="guard this PR: freeze point and permission from it")
+    parser.add_argument("--base", help="with --pr: the PR's base commit")
+    parser.add_argument("--freeze", help="without --pr: commit SHA of the freeze point")
     parser.add_argument("--head", default="HEAD")
-    parser.add_argument(
-        "--allow", action="store_true", help="the owner commented /allow-test-change"
-    )
+    parser.add_argument("--allow", action="store_true", help="the owner allowed test changes")
     args = parser.parse_args()
     root = Path.cwd()
     try:
@@ -95,6 +118,20 @@ def main() -> None:
     except ProjectConfigError as error:
         print(error, file=sys.stderr)
         sys.exit(2)
-    result = check_tests(root, project, freeze=args.freeze, head=args.head, allowed=args.allow)
+    if args.pr is not None:
+        if not args.base:
+            parser.error("--pr needs --base")
+        owner = os.environ.get(project.owner_variable, "")
+        result = check_pr(
+            root,
+            project,
+            client_for(project),
+            pr=args.pr,
+            base=args.base,
+            owner=owner,
+            trusted=trusted_accounts(project),
+        )
+    else:
+        result = check_tests(root, project, freeze=args.freeze, head=args.head, allowed=args.allow)
     print(result.message)
     sys.exit(0 if result.passed else 1)
