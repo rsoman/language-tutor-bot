@@ -75,7 +75,9 @@ def append_test(repo: Path, path: str) -> None:
 
 @when(parsers.parse('the engineer inserts a skip marker above the test in "{path}"'))
 def insert_skip(repo: Path, path: str) -> None:
-    (repo / path).write_text("import pytest\n\n\n@pytest.mark.skip\n" + FROZEN_TEST, encoding="utf-8")
+    (repo / path).write_text(
+        "import pytest\n\n\n@pytest.mark.skip\n" + FROZEN_TEST, encoding="utf-8"
+    )
     _commit(repo, "Implement AC1")
 
 

@@ -1,9 +1,9 @@
 """CI test guard (plan "Guardrails", spec 014 AC12).
 
 After the freeze point (the commit the test review passed), a frozen test file may not be changed
-or deleted unless the owner allowed it. New test files are fine, and so are changes that only add
-lines to a frozen file (new tests appended). An AI PR with implementation commits but no freeze
-point fails, because its tests were never reviewed.
+or deleted unless the owner allowed it. New test files are fine, and so are new lines appended at
+the end of a frozen file (new tests), as long as the frozen content above them is untouched.
+An AI PR with implementation commits but no freeze point fails: its tests were never reviewed.
 """
 
 import argparse
@@ -33,7 +33,7 @@ def check_tests(
     for status, path in _changes(repo, freeze, head):
         if not matches(path, project.tests) or status == "A":
             continue
-        if status == "M" and _only_additions(repo, freeze, head, path):
+        if status == "M" and _only_appended(repo, freeze, head, path):
             continue
         broken.append(path)
     if broken:
@@ -61,10 +61,15 @@ def _changes(repo: Path, freeze: str, head: str) -> list[tuple[str, str]]:
     return changes
 
 
-def _only_additions(repo: Path, freeze: str, head: str, path: str) -> bool:
-    out = _git(repo, "diff", "--numstat", f"{freeze}..{head}", "--", path)
-    added, deleted, _ = out.split("\t", 2)
-    return deleted == "0" and added != "0"
+def _only_appended(repo: Path, freeze: str, head: str, path: str) -> bool:
+    """True if the frozen content is an exact prefix of the new file: only new lines at the end.
+
+    Lines inserted anywhere else, even without deleting any (a skip marker, an early return),
+    change a frozen test and fail the guard.
+    """
+    before = _git(repo, "show", f"{freeze}:{path}")
+    after = _git(repo, "show", f"{head}:{path}")
+    return len(after) > len(before) and after.startswith(before)
 
 
 def main() -> None:

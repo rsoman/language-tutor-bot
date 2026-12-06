@@ -26,22 +26,29 @@ FILE_WRITE_TOOLS = {
     "MultiEdit": "file_path",
     "NotebookEdit": "notebook_path",
 }
-# Shell words that write to the paths they name.
-SHELL_WRITERS = {
-    "mv",
-    "cp",
-    "rm",
-    "tee",
-    "touch",
-    "mkdir",
-    "rmdir",
-    "ln",
-    "chmod",
-    "truncate",
-    "install",
-    "dd",
+# Commands that only read: they may name protected paths but not redirect into them.
+READ_ONLY = {
+    "cat",
+    "head",
+    "tail",
+    "less",
+    "more",
+    "grep",
+    "rg",
+    "ls",
+    "wc",
+    "diff",
+    "file",
+    "stat",
+    "tree",
+    "echo",
+    "printf",
+    "pwd",
 }
-REDIRECT = re.compile(r"(?:^|[^<0-9&])\d*>>?\s*([^\s;&|]+)")
+# Programs that run inline code given with -c or -e.
+INTERPRETERS = {"python", "python3", "bash", "sh", "zsh", "node", "perl", "ruby"}
+SEGMENT = re.compile(r"&&|\|\||;|\|")
+REDIRECT = re.compile(r"(?:^|[^<0-9&])\d*>>?\s*('[^']*'|\"[^\"]*\"|[^\s;&|]+)")
 
 
 @dataclass(frozen=True)
@@ -92,25 +99,64 @@ def _check_write(role: str, target: Path, project: Project) -> Decision:
 
 
 def _check_command(role: str, command: str, project: Project) -> Decision:
+    """Best-effort shell check; when in doubt it blocks (AC29).
+
+    Each segment (split on ;, &&, ||, |) is checked from the folder the earlier `cd`s lead to:
+    - interpreters with inline code (python -c, bash -c, node -e...) are blocked if the code
+      names a protected path at all;
+    - read-only commands (cat, grep, git log...) and the harness's own commands may name
+      protected paths, but may not redirect output into them;
+    - any other command is blocked if any of its words points into a protected path.
+    """
     if role not in project.role_writes:
         return Decision(False, f"Unknown role '{role}': commands are blocked.")
-    targets = [match.group(1) for match in REDIRECT.finditer(command)]
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        return Decision(False, "Cannot parse the command; blocked to be safe.")
-    if any(word in SHELL_WRITERS for word in words) or _edits_in_place(words, command):
-        targets.extend(words)
-    for word in targets:
-        relative = _relative(project.root / word, project.root)
-        if relative and matches(relative, project.forbidden):
-            return Decision(False, f"Command writes into a protected path: {word}")
+    cwd = project.root
+    for segment in SEGMENT.split(command):
+        try:
+            words = shlex.split(segment)
+        except ValueError:
+            return Decision(False, "Cannot parse the command; blocked to be safe.")
+        if not words:
+            continue
+        if words[0] == "cd" and len(words) > 1:
+            cwd = (cwd / words[1]).resolve()
+            continue
+        hit = _protected_word(words, segment, cwd, project)
+        if hit:
+            return Decision(False, f"Command may write a protected path: {hit}")
     return ALLOW
 
 
-def _edits_in_place(words: list[str], command: str) -> bool:
-    sed_in_place = "sed" in words and any(word.startswith("-i") for word in words)
-    return sed_in_place or "git checkout --" in command or "git restore" in command
+def _protected_word(words: list[str], segment: str, cwd: Path, project: Project) -> str | None:
+    for target in REDIRECT.findall(segment):
+        if _is_protected(target.strip("'\""), cwd, project):
+            return target
+    program = Path(words[0]).name
+    if program in INTERPRETERS and any(flag in words for flag in ("-c", "-e")):
+        script = " ".join(words[1:])
+        return next((name for name in _protected_names(project) if _mentions(script, name)), None)
+    if program in READ_ONLY or _is_harness_command(words):
+        return None
+    return next((word for word in words[1:] if _is_protected(word, cwd, project)), None)
+
+
+def _is_protected(word: str, cwd: Path, project: Project) -> bool:
+    relative = _relative(Path(word) if word.startswith("/") else cwd / word, project.root)
+    return relative is not None and matches(relative, project.forbidden) is not None
+
+
+def _protected_names(project: Project) -> list[str]:
+    """Literal stems of the forbidden patterns: 'harness/' -> 'harness', '.env*' -> '.env'."""
+    return [pattern.split("*")[0].rstrip("/") for pattern in project.forbidden]
+
+
+def _mentions(script: str, name: str) -> bool:
+    return re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w-])", script) is not None
+
+
+def _is_harness_command(words: list[str]) -> bool:
+    """`uv run harness-ledger ...` and friends: agents call these; they check their own input."""
+    return words[0] == "uv" and any(word.startswith("harness-") for word in words)
 
 
 def _relative(target: Path, root: Path) -> str | None:
