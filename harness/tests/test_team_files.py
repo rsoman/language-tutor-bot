@@ -59,6 +59,9 @@ def test_no_agent_skill_or_workflow_can_merge() -> None:
         "git push origin 'main'",
         'git push origin "HEAD:main"',
         "git push origin main;",
+        "git -C . push origin main",
+        "git -c user.name=x push origin main",
+        "cd backend && git push origin HEAD:main",
     ],
 )
 def test_the_guard_blocks_merging_for_every_role(example_repo: Path, command: str) -> None:
@@ -89,6 +92,7 @@ def test_issue_forms_require_the_essential_fields(form: str, required: tuple[str
         "git push -u origin feature/main-menu",
         "git push origin main2",
         "git push origin feature/merge-fix",
+        "gh pr create --title 'merge main into branch'",
     ],
 )
 def test_the_guard_allows_branch_names_that_contain_main_or_merge(
