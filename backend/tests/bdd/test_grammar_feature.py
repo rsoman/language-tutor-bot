@@ -7,7 +7,7 @@ The steps run against the made-up registry in tests/conftest.py, so no real lang
 
 import re
 
-import httpx
+import httpx2
 from fastapi.testclient import TestClient
 from pytest_bdd import parsers, scenarios, then, when
 
@@ -47,12 +47,12 @@ LIST_TOPICS_STEP = (
     parsers.re(LIST_TOPICS_STEP),
     target_fixture="response",
 )
-def list_topics(fake_registry_client: TestClient, language: str, level: str) -> httpx.Response:
+def list_topics(fake_registry_client: TestClient, language: str, level: str) -> httpx2.Response:
     params = {"language": LANGUAGES[language], "level": LEVELS[level]}
     sent = {name: value for name, value in params.items() if value is not None}
     return fake_registry_client.get("/grammar/topics", params=sent)
 
 
 @then(parsers.parse("the API answers {status:d}"))
-def check_status(response: httpx.Response, status: int) -> None:
+def check_status(response: httpx2.Response, status: int) -> None:
     assert response.status_code == status
