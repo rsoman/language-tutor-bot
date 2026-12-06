@@ -53,10 +53,11 @@ INTERPRETERS = {"python", "python3", "bash", "sh", "zsh", "node", "perl", "ruby"
 SEGMENT = re.compile(r"&&|\|\||;|(?<![>&])\||(?<!>)&(?!>)|\n")
 # Merging is the owner's gate (AC24): no role may merge a PR or push to the default branch.
 MERGE = re.compile(
-    r"\bgh\b.*\bpr\b.*\bmerge\b|/merge\b|auto_?merge|mergepullrequest"
-    r"|\bgit\s+push\b.*(?:\s|:|refs/heads/)main(?:\s|$)",
+    r"\bgh\b.*\bpr\b.*\bmerge\b|pulls/[^/\s]+/merge\b|auto_?merge|mergepullrequest"
+    r"|\bgit\s+push\b.*(?:[\s:+'\"]|refs/heads/)main(?![\w/.-])",
     re.IGNORECASE,
 )
+EXPANSION = re.compile(r"[$*?\[~{]")
 # Command substitution runs a hidden command anywhere in a line: always blocked.
 SUBSTITUTION = re.compile(r"\$\(|`")
 # Redirects: >, >>, 2>, >&, >|, &>, &>>. The & and | inside them are not separators (SEGMENT).
@@ -151,7 +152,9 @@ def _check_command(role: str, command: str, project: Project) -> Decision:
 
 def _protected_word(words: list[str], segment: str, cwd: Path, project: Project) -> str | None:
     for target in REDIRECT.findall(segment):
-        if _is_protected(target.strip("'\""), cwd, project):
+        clean = target.strip("'\"")
+        # The guard cannot expand $VARS, ~ or globs, so a target using them is blocked.
+        if EXPANSION.search(clean) or _is_protected(clean, cwd, project):
             return target
     program = Path(words[0]).name
     if program in INTERPRETERS and any(flag in words for flag in ("-c", "-e")):
