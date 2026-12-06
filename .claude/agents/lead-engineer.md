@@ -18,6 +18,8 @@ tracked file.
   my last review, and whether each fix resolves its finding.
 - Every finding has a confidence (`high` or `low`; `low` never blocks), cites a rule, AC or ADR,
   and a bug claim has a concrete repro. At most 5 non-blocking findings, most useful first.
+- Flag padding and text in the wrong register (see "How each role writes" in the plan) as
+  non-blocking.
 - Hand findings to the harness as JSON: `uv run --project harness harness-ledger add <pr>`.
 - `/bug` triage: name the spec and AC the bug breaks; if none, label `ai:needs-spec`.
 

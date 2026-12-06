@@ -52,7 +52,11 @@ INTERPRETERS = {"python", "python3", "bash", "sh", "zsh", "node", "perl", "ruby"
 # Command separators: && || ; | & and newlines, except the & and | inside >&, >| and &>.
 SEGMENT = re.compile(r"&&|\|\||;|(?<![>&])\||(?<!>)&(?!>)|\n")
 # Merging is the owner's gate (AC24): no role may merge a PR or push to the default branch.
-MERGE = re.compile(r"gh\s+pr\s+merge|/merge\b|auto_merge|git\s+push\b.*\bmain\b")
+MERGE = re.compile(
+    r"\bgh\b.*\bpr\b.*\bmerge\b|/merge\b|auto_?merge|mergepullrequest"
+    r"|\bgit\s+push\b.*(?:\s|:|refs/heads/)main(?:\s|$)",
+    re.IGNORECASE,
+)
 # Command substitution runs a hidden command anywhere in a line: always blocked.
 SUBSTITUTION = re.compile(r"\$\(|`")
 # Redirects: >, >>, 2>, >&, >|, &>, &>>. The & and | inside them are not separators (SEGMENT).

@@ -18,7 +18,7 @@ COMMANDS = (
     "issue", "spec", "tests", "review-tests", "implement", "review", "qa", "triage", "fix", "bug",
     "walkthrough", "run",
 )  # fmt: skip
-MERGE = re.compile(r"gh pr merge|/merge\b|merge_method|auto_merge|enablePullRequestAutoMerge")
+MERGE = re.compile(r"gh pr merge|/merge\b|merge_method|auto_?merge|mergePullRequest", re.IGNORECASE)
 
 
 @pytest.mark.parametrize("role", ROLES)
@@ -52,8 +52,8 @@ def test_no_agent_skill_or_workflow_can_merge() -> None:
         "git push origin HEAD:main",
         "git push origin main",
         "gh -R acme/example pr merge 7",
-        "gh api graphql -f query='mutation{mergePullRequest(input:{pullRequestId:1}){clientMutationId}}'",
-        "gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:{}){clientMutationId}}'",
+        "gh api graphql -f query='mutation{mergePullRequest(input:{}){id}}'",
+        "gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:{}){id}}'",
         "git push origin HEAD:refs/heads/main",
     ],
 )
