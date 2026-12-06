@@ -73,8 +73,10 @@ fix = 40
 prefix = "backend/tests/"
 cwd = "backend"
 command = ["uv", "run", "pytest", "{path}"]
+junit = ["--junitxml", "{junit}"]
 
 [[runners]]
 prefix = "frontend/src/"
 cwd = "frontend"
 command = ["pnpm", "exec", "vitest", "run", "{path}"]
+junit = ["--reporter=junit", "--outputFile={junit}"]

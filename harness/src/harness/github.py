@@ -30,6 +30,7 @@ class PullRequest:
     number: int
     head_sha: str
     labels: tuple[str, ...]
+    base_sha: str = ""
 
 
 class GitHub(Protocol):
@@ -41,6 +42,7 @@ class GitHub(Protocol):
     def update_comment(self, comment_id: int, body: str) -> None: ...
     def add_labels(self, pr: int, labels: list[str]) -> None: ...
     def pull_request(self, pr: int) -> PullRequest: ...
+    def create_status(self, sha: str, *, state: str, context: str, description: str) -> None: ...
 
 
 class GitHubClient:
@@ -88,12 +90,17 @@ class GitHubClient:
     def add_labels(self, pr: int, labels: list[str]) -> None:
         self._send("POST", f"/repos/{self._repo}/issues/{pr}/labels", {"labels": labels})
 
+    def create_status(self, sha: str, *, state: str, context: str, description: str) -> None:
+        payload = {"state": state, "context": context, "description": description[:140]}
+        self._send("POST", f"/repos/{self._repo}/statuses/{sha}", payload)
+
     def pull_request(self, pr: int) -> PullRequest:
         data = self._send("GET", f"/repos/{self._repo}/pulls/{pr}", None)
         labels = cast(list[dict[str, Any]], data.get("labels", []))
         return PullRequest(
             number=pr,
             head_sha=str(data["head"]["sha"]),
+            base_sha=str(data["base"]["sha"]),
             labels=tuple(str(label["name"]) for label in labels),
         )
 
