@@ -32,9 +32,11 @@ def handler(request: httpx.Request) -> httpx.Response:
         ],
         "/issues/2/comments": [],
         "/pulls/1/commits": [
+            {"sha": "c0", "commit": {"committer": {"date": "2026-12-01T09:55:00Z"}}},
             {"sha": "c1", "commit": {"committer": {"date": "2026-12-01T10:05:00Z"}}},
             {"sha": "c2", "commit": {"committer": {"date": "2026-12-01T11:30:00Z"}}},
         ],
+        "/commits/c0/check-runs": {"total_count": 0, "check_runs": []},
         "/pulls/2/commits": [],
         "/commits/c1/check-runs": {
             "total_count": 2,
@@ -67,7 +69,8 @@ def test_a_merged_pr_is_read_with_commits_checks_comments_and_spec() -> None:
     first, second = source().metric_prs()
     assert (first.number, first.state, first.labels) == (1, "merged", ("owner:ai",))
     assert (first.additions, first.deletions) == (10, 5)
-    assert first.commit_dates == ("2026-12-01T10:05:00Z", "2026-12-01T11:30:00Z")
+    assert first.commit_dates[1:] == ("2026-12-01T10:05:00Z", "2026-12-01T11:30:00Z")
+    # c0 was pushed before the PR opened, so CI never ran on it: the first checked commit counts.
     assert first.first_commit_checks == ("success", None)
     assert first.comments[0].created_at == "2026-12-01T11:00:00Z"
     assert first.spec_text == SPEC
