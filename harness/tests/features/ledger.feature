@@ -34,6 +34,18 @@ Feature: One record of all findings, changed only by the harness
     Then the change is refused with a message mentioning "id"
 
   @AC22
+  Scenario Outline: C63 A finding with a wrongly typed field is refused
+    When a finding with "<field>" set to <value> is added
+    Then the change is refused with a message mentioning "<field>"
+
+    Examples:
+      | field    | value |
+      | blocking | "no"  |
+      | bug      | 1     |
+      | round    | true  |
+      | evidence | 42    |
+
+  @AC22
   Scenario: C63 A finding id that is not in the ledger is refused
     When "R9" is moved to "accepted"
     Then the change is refused with a message mentioning "R1"
