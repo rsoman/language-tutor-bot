@@ -42,6 +42,8 @@ FREEZE_STEPS = {"review-tests", "bug-check"}
 # Steps that run on an issue, not a PR.
 ISSUE_STEPS = {"issue", "spec", "bug"}
 BOTS = frozenset({"claude[bot]", "github-actions[bot]"})
+# After this many fix rounds the loop stops; each further round needs the owner's /fix (AC21).
+MAX_FIX_ROUNDS = 2
 
 
 def run_step(
@@ -61,6 +63,19 @@ def run_step(
     earlier = read_run_records(comments, project=project.id, trusted=trusted)
     round_number = 1 + sum(1 for record in earlier if record.fields["step"] == step)
     head = "" if step in ISSUE_STEPS else github.pull_request(pr).head_sha
+    if step == "fix" and round_number > MAX_FIX_ROUNDS:
+        owner_fixes = sum(
+            1 for c in comments if c.author in trusted - BOTS and c.body.strip() == "/fix"
+        )
+        if round_number - MAX_FIX_ROUNDS > owner_fixes:
+            github.add_labels(pr, ["ai:stuck"])
+            github.create_comment(
+                pr,
+                f"Loop stopped after {MAX_FIX_ROUNDS} fix rounds. Owner: `/fix` for one more "
+                "round, take the PR over, or close it.",
+            )
+            print("Fix round cap reached; waiting for the owner's /fix.", file=sys.stderr)
+            return 1
 
     command = ["claude", "-p", f"/{step} {pr}", "--output-format", "json", "--model", project.model]
     if step in project.caps:

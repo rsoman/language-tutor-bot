@@ -90,6 +90,16 @@ def check_pr(
     if "owner:ai" not in pull.labels:
         return GuardResult(True, "Not an AI-built PR (no owner:ai label); not guarded.")
     comments = github.comments(pr)
+    protected = _protected_changes(repo, project, base, pull.head_sha)
+    if protected and not any(
+        c.author == owner and c.body.strip().startswith("/allow-protected-change") for c in comments
+    ):
+        return GuardResult(
+            False,
+            "AI-built PR changes protected paths: "
+            + ", ".join(protected)
+            + ". The owner can allow it with /allow-protected-change.",
+        )
     records = read_run_records(comments, project=project.id, trusted=trusted)
     freezes = [str(r.fields["freeze"]) for r in records if "freeze" in r.fields]
     allowed = any(
@@ -100,6 +110,11 @@ def check_pr(
             return GuardResult(True, "No implementation commits yet; nothing to guard.")
         return check_tests(repo, project, freeze=None, head=pull.head_sha, allowed=allowed)
     return check_tests(repo, project, freeze=freezes[-1], head=pull.head_sha, allowed=allowed)
+
+
+def _protected_changes(repo: Path, project: Project, base: str, head: str) -> list[str]:
+    changed = _git(repo, "diff", "--name-only", "--no-renames", f"{base}..{head}").splitlines()
+    return [path for path in changed if matches(path, project.forbidden)]
 
 
 def _implementation_commits(repo: Path, base: str, head: str) -> bool:
