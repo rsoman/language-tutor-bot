@@ -81,7 +81,7 @@ def extend_test(state: dict[str, object], name: str, behaviour: str, path: str) 
 @then(parsers.parse('the red check does not name "{text}"'))
 def red_does_not_name(state: dict[str, object], text: str) -> None:
     problems = "\n".join(getattr(state["result"], "problems", []))
-    assert f"::{text}:" not in problems, problems
+    assert f".{text}:" not in problems and f"::{text}:" not in problems, problems
 
 
 @given(

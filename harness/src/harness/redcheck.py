@@ -73,7 +73,7 @@ def _tests_at(repo: Path, runner: Runner, path: str, base: str) -> set[str]:
     if report is None:
         return set()
     root = ElementTree.fromstring(report)  # noqa: S314 (report written by our own test run)
-    return {case.get("name", "?") for case in root.iter("testcase")}
+    return {_test_id(case) for case in root.iter("testcase")}
 
 
 def _report(checkout: Path, runner: Runner, path: str) -> str | None:
@@ -93,11 +93,17 @@ def classify(xml: str) -> list[tuple[str, str]]:
     root = ElementTree.fromstring(xml)  # noqa: S314 (report written by our own test run)
     bad: list[tuple[str, str]] = []
     for case in root.iter("testcase"):
-        name = case.get("name", "?")
+        name = _test_id(case)
         reason = _bad_reason(case)
         if reason:
             bad.append((name, reason))
     return bad
+
+
+def _test_id(case: ElementTree.Element) -> str:
+    """Class and name, so test_it in two classes (or parametrised cases) stay apart."""
+    classname, name = case.get("classname", ""), case.get("name", "?")
+    return f"{classname}.{name}" if classname else name
 
 
 def _git(repo: Path, *args: str) -> str:
