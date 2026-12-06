@@ -122,6 +122,17 @@ def has_status(state: dict[str, object], finding_id: str, status: str) -> None:
     assert _ledger(state).get(finding_id).status == status
 
 
+@then(parsers.parse('"{finding_id}" has history "{history}"'))
+def has_history(state: dict[str, object], finding_id: str, history: str) -> None:
+    assert _ledger(state).get(finding_id).history == tuple(history.split(", "))
+
+
+@then("the history survives saving and reading the ledger")
+def history_round_trip(state: dict[str, object]) -> None:
+    ledger = _ledger(state)
+    assert Ledger.from_comment(ledger.to_comment("example"), project="example") == ledger
+
+
 @then(parsers.parse('the change is refused with a message mentioning "{text}"'))
 def refused(state: dict[str, object], text: str) -> None:
     assert text in str(state.get("error", ""))

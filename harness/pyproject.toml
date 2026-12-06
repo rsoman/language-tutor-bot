@@ -12,6 +12,7 @@ harness-hook = "harness.hook:main"
 harness-test-guard = "harness.testguard:main"
 harness-step = "harness.step:main"
 harness-ledger = "harness.ledgercli:main"
+harness-metrics = "harness.metrics:main"
 
 [dependency-groups]
 dev = [

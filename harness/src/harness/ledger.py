@@ -47,6 +47,8 @@ class Finding:
     status: Status = "open"
     reply: str = ""
     note: str = ""
+    # Earlier statuses, oldest first, so metrics can tell an upheld-then-resolved finding apart.
+    history: tuple[str, ...] = ()
 
     @staticmethod
     def from_dict(data: dict[str, Any]) -> "Finding":
@@ -63,6 +65,8 @@ class Finding:
         missing = [name for name in required if name not in data]
         if missing:
             raise LedgerError(f"Finding is missing: {', '.join(missing)}")
+        if isinstance(data.get("history"), list):
+            data = {**data, "history": tuple(cast(list[Any], data["history"]))}
         finding = Finding(**data)
         _check_types(finding)
         return finding
@@ -86,6 +90,7 @@ FIELD_TYPES: dict[str, tuple[type, ...]] = {
     "status": (str,),
     "reply": (str,),
     "note": (str,),
+    "history": (tuple,),
 }
 
 
@@ -101,6 +106,9 @@ def _check_types(finding: Finding) -> None:
         raise LedgerError(f"{finding.id}: confidence must be high or low")
     if finding.status not in (*MOVES, "deferred", "dismissed", "resolved"):
         raise LedgerError(f"{finding.id}: unknown status {finding.status!r}")
+    history = cast(tuple[object, ...], finding.history)
+    if any(not isinstance(item, str) for item in history):
+        raise LedgerError(f"{finding.id}: history must list statuses as text")
     if finding.round < 1:
         raise LedgerError(f"{finding.id}: round must be a whole number from 1")
 
@@ -138,7 +146,12 @@ class Ledger:
                 f"{finding_id} is a bug: it is resolved only when a regression test failed "
                 "before the fix and passes after it"
             )
-        moved = replace(finding, status=cast(Status, status), reply=reply or finding.reply)
+        moved = replace(
+            finding,
+            status=cast(Status, status),
+            reply=reply or finding.reply,
+            history=(*finding.history, finding.status),
+        )
         return Ledger(tuple(moved if item.id == finding_id else item for item in self.findings))
 
     def to_comment(self, project: str) -> str:

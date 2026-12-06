@@ -29,6 +29,8 @@ uv run pytest --cov=harness
 | `runrecord.py` | Builds and reads run records; the harness version hash | AC31 |
 | `step.py` | `harness-step <step> <pr>`: runs a step with its role, posts the run record | AC31 |
 | `ledgercli.py` | `harness-ledger show/add/move`: the only way agents change the ledger | AC19 to AC22 |
+| `metrics.py` | `harness-metrics`: builds the weekly metrics file and the ratchet list | AC32 to AC35 |
+| `metricsource.py` | Reads PRs, comments, commits, checks and specs for the metrics | AC32 |
 
 ## Run a step by hand
 
@@ -36,6 +38,15 @@ uv run pytest --cov=harness
 export GITHUB_TOKEN=$(gh auth token) HARNESS_OWNER=<your login>
 uv run --project harness harness-step review 42
 ```
+
+## Weekly metrics
+
+```bash
+export GITHUB_TOKEN=$(gh auth token) HARNESS_OWNER=<your login>
+uv run --project harness harness-metrics     # writes .harness/metrics/prs.csv, then commit it
+```
+
+It reads every PR (about five API reads each) and replaces the file only if the whole run works.
 
 The hook runs through `.claude/hooks/guard.sh` (registered in `.claude/settings.json`) only when
 `HARNESS_ROLE` is set, so the owner's own sessions are never blocked.
