@@ -51,6 +51,11 @@ ROLE_VARIABLE = "HARNESS_ROLE"
 INTERPRETERS = {"python", "python3", "bash", "sh", "zsh", "node", "perl", "ruby"}
 # Command separators: && || ; | & and newlines, except the & and | inside >&, >| and &>.
 SEGMENT = re.compile(r"&&|\|\||;|(?<![>&])\||(?<!>)&(?!>)|\n")
+# Merge calls through the API, wherever they appear in a command (GraphQL or REST).
+MERGE_API = re.compile(r"pulls/[^/\s]+/merge\b|auto_?merge|mergepullrequest", re.IGNORECASE)
+# git push options that push every branch, main included, without naming it.
+ALL_BRANCHES = {"--all", "--mirror"}
+EXPANSION = re.compile(r"[$*?\[~{]")
 # Command substitution runs a hidden command anywhere in a line: always blocked.
 SUBSTITUTION = re.compile(r"\$\(|`")
 # Redirects: >, >>, 2>, >&, >|, &>, &>>. The & and | inside them are not separators (SEGMENT).
@@ -115,12 +120,15 @@ def _check_command(role: str, command: str, project: Project) -> Decision:
     - read-only commands (cat, grep, ls...) and the harness's own commands may name
       protected paths, but may not redirect output into them;
     - any other command is blocked if any of its words points into a protected path;
-    - no command may mention HARNESS_ROLE, so an agent cannot drop its own role.
+    - no command may mention HARNESS_ROLE, so an agent cannot drop its own role;
+    - no command may merge a PR or push to main (AC24).
     """
     if role not in project.role_writes:
         return Decision(False, f"Unknown role '{role}': commands are blocked.")
     if ROLE_VARIABLE in command:
         return Decision(False, f"Commands may not touch {ROLE_VARIABLE}: the role is fixed.")
+    if MERGE_API.search(command):
+        return Decision(False, "Only the owner merges (AC24): merge API calls are blocked.")
     if SUBSTITUTION.search(command):
         return Decision(False, "Command substitution ($(...) or backticks) is blocked.")
     cwd = project.root
@@ -134,15 +142,35 @@ def _check_command(role: str, command: str, project: Project) -> Decision:
         if words[0] == "cd" and len(words) > 1:
             cwd = (cwd / words[1]).resolve()
             continue
+        if _merges(words):
+            return Decision(False, "Only the owner merges (AC24): merge and push to main blocked.")
         hit = _protected_word(words, segment, cwd, project)
         if hit:
             return Decision(False, f"Command may write a protected path: {hit}")
     return ALLOW
 
 
+def _merges(words: list[str]) -> bool:
+    """`gh ... pr merge` or `git ... push` to main, whatever options sit in between (AC24)."""
+    program = Path(words[0]).name
+    if program == "gh":
+        return "pr" in words and "merge" in words[words.index("pr") + 1 :]
+    if program == "git" and "push" in words:
+        refs = words[words.index("push") + 1 :]
+        return any(ref in ALL_BRANCHES or _names_main(ref) for ref in refs)
+    return False
+
+
+def _names_main(ref: str) -> bool:
+    target = ref.lstrip("+").rsplit(":", 1)[-1].removeprefix("refs/").removeprefix("heads/")
+    return target == "main"
+
+
 def _protected_word(words: list[str], segment: str, cwd: Path, project: Project) -> str | None:
     for target in REDIRECT.findall(segment):
-        if _is_protected(target.strip("'\""), cwd, project):
+        clean = target.strip("'\"")
+        # The guard cannot expand $VARS, ~ or globs, so a target using them is blocked.
+        if EXPANSION.search(clean) or _is_protected(clean, cwd, project):
             return target
     program = Path(words[0]).name
     if program in INTERPRETERS and any(flag in words for flag in ("-c", "-e")):

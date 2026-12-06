@@ -34,6 +34,13 @@ uv run pytest --cov=harness
 | `walkthrough.py` | `harness-walkthrough-check`: walkthrough for the current head on owner:ai PRs | AC23 |
 | `metricsource.py` | Reads PRs, comments, commits, checks and specs for the metrics | AC32 |
 
+## The team
+
+Role definitions are in `.claude/agents/` (product-owner, designer, engineer, lead-engineer, qa),
+commands in `.claude/skills/` (`/issue`, `/spec`, `/tests`, `/review-tests`, `/implement`,
+`/review`, `/qa`, `/triage`, `/fix`, `/bug`, `/walkthrough`, `/run`), issue forms in
+`.github/ISSUE_TEMPLATE/`. `tests/test_team_files.py` checks they exist and that none can merge.
+
 ## Run a step by hand
 
 ```bash
