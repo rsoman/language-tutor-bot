@@ -72,7 +72,9 @@ def _only_appended(repo: Path, freeze: str, head: str, path: str) -> bool:
     """
     before = _git(repo, "show", f"{freeze}:{path}")
     after = _git(repo, "show", f"{head}:{path}")
-    return len(after) > len(before) and after.startswith(before)
+    # A frozen file without a final newline would let text be added to its last line.
+    whole_lines = before == "" or before.endswith("\n")
+    return whole_lines and len(after) > len(before) and after.startswith(before)
 
 
 def check_pr(
@@ -118,8 +120,9 @@ def _protected_changes(repo: Path, project: Project, base: str, head: str) -> li
 
 
 def _implementation_commits(repo: Path, base: str, head: str) -> bool:
-    subjects = _git(repo, "log", "--format=%s", f"{base}..{head}").splitlines()
-    return any(s.startswith(("Implement", "Fix")) for s in subjects)
+    """True if any commit other than a merge, a `Scenarios:` or a `Red:` commit is on the PR."""
+    subjects = _git(repo, "log", "--no-merges", "--format=%s", f"{base}..{head}").splitlines()
+    return any(not s.startswith(("Scenarios:", "Red:")) for s in subjects)
 
 
 def main() -> None:

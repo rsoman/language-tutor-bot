@@ -20,6 +20,12 @@ Feature: The findings loop stops when it goes round in circles
     Then the regression check fails with a message mentioning "inside the repository"
 
   @AC20
+  Scenario: C69 A test file missing at the fix commit gives a message, not a crash
+    Given a repository where a fix commit adds a test that fails on the commit before
+    When the harness checks the regression test "pkg/test_missing.py" for the fix
+    Then the regression check fails with a message mentioning "not in the fix commit"
+
+  @AC20
   Scenario: C69 Resolving a bug finding without a regression check is refused
     Given a ledger with an accepted bug finding "Q1"
     When "Q1" is moved to "resolved" without a regression check
