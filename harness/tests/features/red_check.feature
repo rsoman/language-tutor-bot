@@ -38,3 +38,18 @@ Feature: New tests must fail for the right reason before anyone reviews them
     When the owner runs "harness-step tests 7" in the repository
     Then the step fails, naming "already passes"
     And PR 7 has a comment mentioning "Red check failed"
+
+  @AC10
+  Scenario: C15 In a test file the PR extends, only the new tests are judged
+    Given a test file "tests/test_old.py" that already passes, committed before the PR
+    And the PR adds a test "test_added" that fails an assertion to "tests/test_old.py"
+    When the red check runs on the PR's new tests
+    Then the red check passes
+
+  @AC10
+  Scenario: C16 In a test file the PR extends, a new test that already passes is named
+    Given a test file "tests/test_old.py" that already passes, committed before the PR
+    And the PR adds a test "test_added" that already passes to "tests/test_old.py"
+    When the red check runs on the PR's new tests
+    Then the red check fails, naming "test_added"
+    And the red check does not name "test_it"

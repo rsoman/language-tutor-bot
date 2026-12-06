@@ -70,6 +70,20 @@ def new_test(state: dict[str, object], path: str, behaviour: str) -> None:
     _write(_repo(state), path, BODIES[behaviour], f"Red: {behaviour}")
 
 
+@given(parsers.parse('the PR adds a test "{name}" that {behaviour} to "{path}"'))
+def extend_test(state: dict[str, object], name: str, behaviour: str, path: str) -> None:
+    repo = _repo(state)
+    assertion = "assert 1 == 2" if behaviour == "fails an assertion" else "assert True"
+    body = (repo / path).read_text(encoding="utf-8") + f"\n\ndef {name}():\n    {assertion}\n"
+    _write(repo, path, body, f"Red: {name}")
+
+
+@then(parsers.parse('the red check does not name "{text}"'))
+def red_does_not_name(state: dict[str, object], text: str) -> None:
+    problems = "\n".join(getattr(state["result"], "problems", []))
+    assert f"::{text}:" not in problems, problems
+
+
 @when("the red check runs on the PR's new tests")
 def run_red_check(state: dict[str, object]) -> None:
     repo = _repo(state)
@@ -90,7 +104,7 @@ def red_fails_naming_two(state: dict[str, object], first: str, second: str) -> N
     assert first in text and second in text, text
 
 
-@then(parsers.parse('the red check fails, naming "{text}"'))
+@then(parsers.re(r'the red check fails, naming "(?P<text>[^"]+)"$'))
 def red_fails_naming(state: dict[str, object], text: str) -> None:
     result = state["result"]
     assert getattr(result, "passed", None) is False
