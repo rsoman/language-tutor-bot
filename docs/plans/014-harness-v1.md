@@ -567,7 +567,8 @@ Numbered checks the engineer turns into Gherkin scenarios and tests.
   line for the current head, and writes the learning-folder copy.
 - **C22** (AC23) The walkthrough check fails on an `owner:ai` PR with no walkthrough comment, or one whose
   head is not the PR's current head, and passes otherwise. It does not run on PRs without
-  `owner:ai`.
+  `owner:ai`. The result is the commit status `harness/walkthrough` on the head (workflow `walkthrough.yml`, run on
+  pushes, label changes and new comments), so the walkthrough comment itself turns it green.
 - **C23** (AC23) `/run` does not set `ai:ready-to-merge` until the walkthrough check passes.
 - **C24** (AC12) `/implement` refuses to start while a blocking `T` finding is open, and its commits change
   or delete no frozen test or `.feature` file (adding new tests is allowed).

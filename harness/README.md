@@ -30,6 +30,7 @@ uv run pytest --cov=harness
 | `step.py` | `harness-step <step> <pr>`: runs a step with its role, posts the run record | AC31 |
 | `ledgercli.py` | `harness-ledger show/add/move`: the only way agents change the ledger | AC19 to AC22 |
 | `metrics.py` | `harness-metrics`: builds the weekly metrics file and the ratchet list | AC32 to AC35 |
+| `walkthrough.py` | `harness-walkthrough-check`: walkthrough for the current head on owner:ai PRs | AC23 |
 | `metricsource.py` | Reads PRs, comments, commits, checks and specs for the metrics | AC32 |
 
 ## Run a step by hand
