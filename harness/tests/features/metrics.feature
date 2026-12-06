@@ -246,3 +246,9 @@ Feature: The weekly metrics file
     Given PR 12 titled 'Fix "login", again'
     When the metrics run
     Then row 12 has title 'Fix "login", again'
+
+  @AC32
+  Scenario: A title that looks like a spreadsheet formula is stored as plain text
+    Given PR 12 titled '=HYPERLINK("http://x")'
+    When the metrics run
+    Then row 12 has title ''=HYPERLINK("http://x")'
