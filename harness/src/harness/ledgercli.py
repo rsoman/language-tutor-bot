@@ -4,12 +4,15 @@
     uv run harness-ledger add <pr> < findings.json      (reviewer, QA)
     uv run harness-ledger move <pr> <id> <status> [--reply TEXT] [--fix SHA --test PATH]
 
+`upheld` and `dismissed` are the owner's decisions: refused when HARNESS_ROLE is set.
+
 `add` runs every finding through the evidence check and stops the loop (label ai:stuck) when a
 finding repeats a resolved one. `move` to resolved on a bug runs the regression check first.
 """
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from dataclasses import asdict, replace
@@ -24,6 +27,8 @@ from harness.project import Project, ProjectConfigError, load_project
 from harness.runrecord import read_run_records
 
 STUCK = "ai:stuck"
+# Moves only the owner may make: deciding a dispute (spec 014 AC24). Agents run with HARNESS_ROLE.
+OWNER_MOVES = frozenset({"upheld", "dismissed"})
 
 
 def load_ledger(github: GitHub, project: Project, pr: int) -> Ledger:
@@ -82,10 +87,13 @@ def move_finding(
     repo: Path | None = None,
     fix_sha: str | None = None,
     test_path: str | None = None,
+    role: str | None = None,
 ) -> int:
     ledger = load_ledger(github, project, pr)
     checked = False
     try:
+        if status in OWNER_MOVES and role:
+            raise LedgerError(f"Only the owner can move a finding to {status}, not {role}")
         finding = ledger.get(finding_id)
         if status == "resolved" and finding.bug:
             if repo is None or fix_sha is None or test_path is None:
@@ -177,6 +185,7 @@ def main() -> None:
                 repo=root,
                 fix_sha=args.fix,
                 test_path=args.test,
+                role=os.environ.get("HARNESS_ROLE"),
             )
     except (ProjectConfigError, GitHubError) as error:
         print(error, file=sys.stderr)

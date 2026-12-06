@@ -46,6 +46,8 @@ READ_ONLY = {
     "pwd",
 }
 # Programs that run inline code given with -c or -e.
+# An agent that could change or drop this variable could leave its role (and the guard).
+ROLE_VARIABLE = "HARNESS_ROLE"
 INTERPRETERS = {"python", "python3", "bash", "sh", "zsh", "node", "perl", "ruby"}
 SEGMENT = re.compile(r"&&|\|\||;|\|")
 REDIRECT = re.compile(r"(?:^|[^<0-9&])\d*>>?\s*('[^']*'|\"[^\"]*\"|[^\s;&|]+)")
@@ -106,10 +108,13 @@ def _check_command(role: str, command: str, project: Project) -> Decision:
       names a protected path at all;
     - read-only commands (cat, grep, git log...) and the harness's own commands may name
       protected paths, but may not redirect output into them;
-    - any other command is blocked if any of its words points into a protected path.
+    - any other command is blocked if any of its words points into a protected path;
+    - no command may mention HARNESS_ROLE, so an agent cannot drop its own role.
     """
     if role not in project.role_writes:
         return Decision(False, f"Unknown role '{role}': commands are blocked.")
+    if ROLE_VARIABLE in command:
+        return Decision(False, f"Commands may not touch {ROLE_VARIABLE}: the role is fixed.")
     cwd = project.root
     for segment in SEGMENT.split(command):
         try:
