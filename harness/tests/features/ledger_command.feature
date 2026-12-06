@@ -28,3 +28,18 @@ Feature: Agents change the ledger only through the harness command
     When the reviewer adds a blocking finding "R2" citing "AC3" on "app.py" line 10
     Then PR 7 is labelled "ai:stuck"
     And PR 7 has a comment mentioning "repeats R1"
+
+  @AC24
+  Scenario: C43 An agent cannot decide a dispute, only the owner can
+    Given the reviewer added a blocking finding "R1" citing "AC3"
+    And the engineer moved "R1" to "disputed"
+    When an agent with role "engineer" moves "R1" to "dismissed"
+    Then the command fails
+    And the saved ledger shows "R1" as "disputed"
+
+  @AC24
+  Scenario: C43 The owner decides a dispute outside any agent role
+    Given the reviewer added a blocking finding "R1" citing "AC3"
+    And the engineer moved "R1" to "disputed"
+    When the owner moves "R1" to "upheld"
+    Then the saved ledger shows "R1" as "upheld"

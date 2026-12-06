@@ -96,12 +96,37 @@ def resolved(github: FakeGitHub, finding_id: str, rule: str, file: str, line: in
     save_ledger(github, pr=7, ledger=ledger, project="example")
 
 
+@given(parsers.parse('the engineer moved "{finding_id}" to "{status}"'))
 @when(parsers.parse('the engineer moves "{finding_id}" to "{status}"'))
 def engineer_moves(
     github: FakeGitHub, state: dict[str, object], finding_id: str, status: str
 ) -> None:
+    _move(github, state, finding_id, status, role="engineer")
+
+
+@when(parsers.parse('an agent with role "{role}" moves "{finding_id}" to "{status}"'))
+def agent_moves(
+    github: FakeGitHub, state: dict[str, object], role: str, finding_id: str, status: str
+) -> None:
+    _move(github, state, finding_id, status, role=role)
+
+
+@when(parsers.parse('the owner moves "{finding_id}" to "{status}"'))
+def owner_moves(github: FakeGitHub, state: dict[str, object], finding_id: str, status: str) -> None:
+    _move(github, state, finding_id, status, role=None)
+
+
+def _move(
+    github: FakeGitHub, state: dict[str, object], finding_id: str, status: str, *, role: str | None
+) -> None:
     state["exit"] = move_finding(
-        github, _project(state), pr=7, finding_id=finding_id, status=status, reply="done"
+        github,
+        _project(state),
+        pr=7,
+        finding_id=finding_id,
+        status=status,
+        reply="done",
+        role=role,
     )
 
 
