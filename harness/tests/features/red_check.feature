@@ -53,3 +53,10 @@ Feature: New tests must fail for the right reason before anyone reviews them
     When the red check runs on the PR's new tests
     Then the red check fails, naming "test_added"
     And the red check does not name "test_it"
+
+  @AC10
+  Scenario: C16 A new test that shares its name with an old one in another class is still judged
+    Given a test file "tests/test_classes.py" with class "TestOld" whose "test_it" passes, committed before the PR
+    And the PR adds class "TestNew" whose "test_it" already passes to "tests/test_classes.py"
+    When the red check runs on the PR's new tests
+    Then the red check fails, naming "TestNew"

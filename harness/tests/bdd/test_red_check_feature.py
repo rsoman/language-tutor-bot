@@ -84,6 +84,24 @@ def red_does_not_name(state: dict[str, object], text: str) -> None:
     assert f"::{text}:" not in problems, problems
 
 
+@given(
+    parsers.parse(
+        'a test file "{path}" with class "{cls}" whose "{name}" passes, committed before the PR'
+    )
+)
+def old_class(state: dict[str, object], path: str, cls: str, name: str) -> None:
+    _write(_repo(state), path, f"class {cls}:\n    def {name}(self):\n        assert True\n", "old")
+    state["base"] = git(_repo(state), "rev-parse", "HEAD")
+
+
+@given(parsers.parse('the PR adds class "{cls}" whose "{name}" already passes to "{path}"'))
+def new_class(state: dict[str, object], cls: str, name: str, path: str) -> None:
+    repo = _repo(state)
+    body = (repo / path).read_text(encoding="utf-8")
+    body += f"\n\nclass {cls}:\n    def {name}(self):\n        assert True\n"
+    _write(repo, path, body, f"Red: {cls}")
+
+
 @when("the red check runs on the PR's new tests")
 def run_red_check(state: dict[str, object]) -> None:
     repo = _repo(state)
