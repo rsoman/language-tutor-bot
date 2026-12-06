@@ -95,6 +95,27 @@ def add_without_id(state: dict[str, object]) -> None:
     _try(state, lambda: ledger.add_dict({"step": "review", "round": 1, "blocking": True}))
 
 
+@when(parsers.parse('a finding with "{name}" set to {value} is added'))
+def add_wrong_type(state: dict[str, object], name: str, value: str) -> None:
+    import json
+
+    data = {
+        "id": "R2",
+        "step": "review",
+        "round": 1,
+        "blocking": True,
+        "confidence": "high",
+        "rule": "AC3",
+        "file": None,
+        "line_start": None,
+        "line_end": None,
+        "evidence": "x",
+    }
+    data[name] = json.loads(value)
+    ledger = _ledger(state)
+    _try(state, lambda: ledger.add_dict(data))
+
+
 @then(parsers.parse('"{finding_id}" has status "{status}"'))
 @then(parsers.parse('"{finding_id}" still has status "{status}"'))
 def has_status(state: dict[str, object], finding_id: str, status: str) -> None:

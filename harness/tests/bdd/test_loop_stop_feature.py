@@ -60,6 +60,16 @@ def check_fix(repo: Path, state: dict[str, object]) -> CheckResult:
     return check_regression(repo, load_project(repo), fix_sha=fix, test_path="pkg/check_value.py")
 
 
+@when(
+    parsers.parse('the harness checks the regression test "{test_path}" for the fix'),
+    target_fixture="result",
+)
+def check_fix_path(repo: Path, state: dict[str, object], test_path: str) -> CheckResult:
+    fix = state["fix"]
+    assert isinstance(fix, str)
+    return check_regression(repo, load_project(repo), fix_sha=fix, test_path=test_path)
+
+
 @then("the regression check passes")
 def regression_passes(result: CheckResult) -> None:
     assert result.passed, result.message
