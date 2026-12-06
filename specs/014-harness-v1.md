@@ -634,7 +634,7 @@ Positive:
   `cache_read_share` and `est_usd_total`.
 - **AC80** On a PR with `/review` round 1 and 2, one `/fix` and one run that ended `stuck`, only
   the round 2 review, the fix and the stuck run count towards `tokens_rework` and `est_usd_rework`.
-- **AC81** A PR whose spec lists AC1 to AC35 has ac_count `7`; a PR with no spec file has an empty
+- **AC81** A PR whose spec lists AC1 to AC7 has ac_count `7`; a PR with no spec file has an empty
   ac_count.
 - **AC82** Run records with two different `harness` hashes give both in harness_versions, in
   first-seen order.
