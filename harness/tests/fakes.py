@@ -13,6 +13,9 @@ class FakeGitHub:
     labels: list[str] = field(default_factory=lambda: ["owner:ai"])
     stored: list[Comment] = field(default_factory=list[Comment])
     author: str = BOT
+    statuses: list[tuple[str, str, str, str]] = field(
+        default_factory=list[tuple[str, str, str, str]]
+    )
 
     def comments(self, pr: int) -> list[Comment]:
         return list(self.stored)
@@ -36,6 +39,9 @@ class FakeGitHub:
 
     def pull_request(self, pr: int) -> PullRequest:
         return PullRequest(number=pr, head_sha=self.head_sha, labels=tuple(self.labels))
+
+    def create_status(self, sha: str, *, state: str, context: str, description: str) -> None:
+        self.statuses.append((sha, state, context, description))
 
     def post_as(self, author: str, body: str) -> None:
         self.stored.append(Comment(id=len(self.stored) + 1, body=body, author=author))

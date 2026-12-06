@@ -27,6 +27,7 @@ def no_walkthrough(github: FakeGitHub) -> None:
 
 
 @given(parsers.parse('a walkthrough comment by "{author}" for head "{head}"'))
+@when(parsers.parse('a walkthrough comment by "{author}" for head "{head}" is added'))
 def walkthrough_by(github: FakeGitHub, author: str, head: str) -> None:
     github.post_as(
         author, f"Walkthrough\n<!-- harness-walkthrough v1 project=example head={head} -->"
@@ -51,3 +52,8 @@ def check_fails(state: dict[str, object]) -> None:
 @then("the check passes")
 def check_passes(state: dict[str, object]) -> None:
     assert state["exit"] == 0
+
+
+@then(parsers.parse('commit "{sha}" has status "{context}" set to "{value}"'))
+def has_status(github: FakeGitHub, sha: str, context: str, value: str) -> None:
+    assert github.statuses[-1][:3] == (sha, value, context)

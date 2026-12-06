@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
-from harness.github import GitHub, GitHubClient, GitHubError
+from harness.github import Comment, GitHub, GitHubClient, GitHubError
 from harness.ledger import Ledger
 from harness.project import Project, ProjectConfigError, load_project
 from harness.runrecord import Usage, format_record, harness_hash, outcome_of, read_run_records
@@ -63,6 +63,10 @@ def run_step(
     earlier = read_run_records(comments, project=project.id, trusted=trusted)
     round_number = 1 + sum(1 for record in earlier if record.fields["step"] == step)
     head = "" if step in ISSUE_STEPS else github.pull_request(pr).head_sha
+    refusal = _gate_refusal(step, github, project, pr, comments, owners=trusted - BOTS)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 1
     if step == "fix" and round_number > MAX_FIX_ROUNDS:
         owner_fixes = sum(
             1 for c in comments if c.author in trusted - BOTS and c.body.strip() == "/fix"
@@ -103,6 +107,37 @@ def run_step(
     return 0 if outcome_of(result) == "ok" else 1
 
 
+def _gate_refusal(
+    step: str,
+    github: GitHub,
+    project: Project,
+    pr: int,
+    comments: list[Comment],
+    *,
+    owners: frozenset[str],
+) -> str | None:
+    """Why the step may not start yet, or None (AC8, AC12, AC24). Checked before Claude runs."""
+    if step == "tests":
+        approvals = [c.author for c in comments if _is_command(c.body, "/approve-spec")]
+        if not any(author in owners for author in approvals):
+            ignored = "".join(
+                f" (ignored /approve-spec from {author}: not the owner)"
+                for author in approvals
+                if author not in owners
+            )
+            return f"Waiting for the owner's /approve-spec on PR {pr}.{ignored}"
+    if step == "implement":
+        open_ids = _open_blocking_tests(github, project, pr)
+        if open_ids:
+            return f"Blocking test findings still open: {', '.join(open_ids)}. Triage them first."
+    return None
+
+
+def _is_command(body: str, command: str) -> bool:
+    lines = body.strip().splitlines()
+    return bool(lines) and lines[0].strip() == command
+
+
 def _result(stdout: str) -> dict[str, Any] | None:
     try:
         data: Any = json.loads(stdout)
@@ -113,17 +148,19 @@ def _result(stdout: str) -> dict[str, Any] | None:
     return None
 
 
-def _open_blocking_tests(github: GitHub, project: Project, pr: int) -> bool:
+def _open_blocking_tests(github: GitHub, project: Project, pr: int) -> list[str]:
+    """Ids of blocking test-review findings that are not closed yet."""
     for _, body in github.list_comments(pr):
         ledger = Ledger.from_comment(body, project=project.id)
         if ledger is not None:
-            return any(
-                f.id.startswith("T")
+            return [
+                f.id
+                for f in ledger.findings
+                if f.id.startswith("T")
                 and f.blocking
                 and f.status not in ("resolved", "dismissed", "deferred")
-                for f in ledger.findings
-            )
-    return False
+            ]
+    return []
 
 
 def _run_claude(command: list[str], env: dict[str, str]) -> str:

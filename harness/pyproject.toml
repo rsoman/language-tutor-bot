@@ -13,6 +13,7 @@ harness-test-guard = "harness.testguard:main"
 harness-step = "harness.step:main"
 harness-ledger = "harness.ledgercli:main"
 harness-metrics = "harness.metrics:main"
+harness-walkthrough-check = "harness.walkthrough:main"
 
 [dependency-groups]
 dev = [

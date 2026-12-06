@@ -18,3 +18,13 @@ Feature: An AI-built PR cannot merge without a walkthrough of its current code
       | owner:ai | a walkthrough comment by "someone-else" for head "abc1234"       | fails  |
       | owner:ai | a walkthrough comment of project "other" for head "abc1234"      | fails  |
       | none     | no walkthrough comment                                           | passes |
+
+  @AC23
+  Scenario: C22 The result is posted as a commit status on the head, so a later comment can turn it green
+    Given PR 7 with head "abc1234" labelled "owner:ai"
+    And no walkthrough comment
+    When the walkthrough check runs on PR 7
+    Then commit "abc1234" has status "harness/walkthrough" set to "failure"
+    When a walkthrough comment by "claude[bot]" for head "abc1234" is added
+    And the walkthrough check runs on PR 7
+    Then commit "abc1234" has status "harness/walkthrough" set to "success"

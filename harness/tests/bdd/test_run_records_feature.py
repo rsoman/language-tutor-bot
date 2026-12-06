@@ -157,11 +157,17 @@ def blocking_t(github: FakeGitHub, finding_id: str) -> None:
 
 @when(parsers.parse('the owner runs "harness-step {step} {pr:d}"'))
 def owner_runs(
-    github: FakeGitHub, claude: FakeClaude, state: dict[str, object], step: str, pr: int
+    github: FakeGitHub,
+    claude: FakeClaude,
+    state: dict[str, object],
+    capsys: pytest.CaptureFixture[str],
+    step: str,
+    pr: int,
 ) -> None:
     state["exit"] = run_step(
         step, pr, project=_project(state), github=github, claude=claude, trusted=TRUSTED
     )
+    state["stderr"] = capsys.readouterr().err
 
 
 def _records(github: FakeGitHub) -> list[Marker]:
@@ -238,8 +244,8 @@ def command_fails(state: dict[str, object]) -> None:
 
 
 @then(parsers.parse('the refusal mentions "{text}"'))
-def refusal_mentions(capsys: pytest.CaptureFixture[str], text: str) -> None:
-    assert text in capsys.readouterr().err
+def refusal_mentions(state: dict[str, object], text: str) -> None:
+    assert text in str(state["stderr"])
 
 
 @then("Claude did not run")
