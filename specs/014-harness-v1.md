@@ -1,6 +1,6 @@
 # 014: Harness v1 (AI delivery team)
 
-- **Status:** draft
+- **Status:** approved (owner, 2026-12-06)
 - **Owner:** Claude-generated
 - **Phase:** 0 (milestone M0). v1 by 13 Dec 2026, v1.1 by 20 Dec 2026
 - **Technical plan:** `docs/plans/014-harness-v1.md`. **Decision record:** ADR 0006.
