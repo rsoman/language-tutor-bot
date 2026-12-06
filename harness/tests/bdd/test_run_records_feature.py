@@ -108,6 +108,27 @@ def existing_record(github: FakeGitHub, state: dict[str, object], step: str) -> 
     )
 
 
+@given(parsers.parse('PR {pr:d} already has {count:d} run records for step "{step}"'))
+def existing_records(github: FakeGitHub, count: int, step: str) -> None:
+    for number in range(1, count + 1):
+        github.post_as(
+            BOT,
+            f"<!-- harness-run v1 project=example role=engineer step={step} round={number} "
+            "harness=h1 head=abc0000 turns=3 duration_s=10 in=1 out=1 cache_read=0 "
+            "cache_write=0 est_usd=0.0010 outcome=ok -->",
+        )
+
+
+@given(parsers.parse('"{author}" commented "{text}"'))
+def commented(github: FakeGitHub, author: str, text: str) -> None:
+    github.post_as(author, text)
+
+
+@then(parsers.parse('PR {pr:d} is labelled "{label}"'))
+def labelled(github: FakeGitHub, label: str) -> None:
+    assert label in github.labels
+
+
 def _test_finding(blocking: bool) -> Finding:
     return Finding(
         id="T1",

@@ -60,3 +60,20 @@ Feature: Every team run leaves a run record
     Given the harness version of the example project
     When an agent file changes
     Then the harness version is different
+
+  @AC21
+  Scenario: C37 A third fix round without the owner's /fix stops the loop
+    Given Claude finishes the run with 12 turns in 90 seconds using two models
+    And PR 7 already has 2 run records for step "fix"
+    When the owner runs "harness-step fix 7"
+    Then the command fails
+    And Claude did not run
+    And PR 7 is labelled "ai:stuck"
+
+  @AC21
+  Scenario: C41 The owner's /fix allows exactly one more round
+    Given Claude finishes the run with 12 turns in 90 seconds using two models
+    And PR 7 already has 2 run records for step "fix"
+    And "the-owner" commented "/fix"
+    When the owner runs "harness-step fix 7"
+    Then the newest run record has round "3"

@@ -41,3 +41,19 @@ Feature: The test guard finds the freeze point on the PR
     And the engineer replaced a line in "backend/tests/test_words.py"
     When the test guard checks PR 7
     Then the test guard passes
+
+  @AC29
+  Scenario: An AI-built PR that changes a protected path fails the guard
+    Given the bot posted a test review run record with the freeze point
+    And the engineer changed ".claude/settings.json" in an "Implement AC1" commit
+    When the test guard checks PR 7
+    Then the test guard fails
+    And the guard message mentions ".claude/"
+
+  @AC29
+  Scenario: The owner's /allow-protected-change lets an AI-built PR change a protected path
+    Given the bot posted a test review run record with the freeze point
+    And the engineer changed ".claude/settings.json" in an "Implement AC1" commit
+    And "the-owner" commented "/allow-protected-change"
+    When the test guard checks PR 7
+    Then the test guard passes
