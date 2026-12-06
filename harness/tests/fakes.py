@@ -10,6 +10,7 @@ BOT = "claude[bot]"
 @dataclass
 class FakeGitHub:
     head_sha: str = "abc1234"
+    base_sha: str = "base000"
     labels: list[str] = field(default_factory=lambda: ["owner:ai"])
     stored: list[Comment] = field(default_factory=list[Comment])
     author: str = BOT
@@ -38,7 +39,9 @@ class FakeGitHub:
         self.labels.extend(label for label in labels if label not in self.labels)
 
     def pull_request(self, pr: int) -> PullRequest:
-        return PullRequest(number=pr, head_sha=self.head_sha, labels=tuple(self.labels))
+        return PullRequest(
+            number=pr, head_sha=self.head_sha, labels=tuple(self.labels), base_sha=self.base_sha
+        )
 
     def create_status(self, sha: str, *, state: str, context: str, description: str) -> None:
         self.statuses.append((sha, state, context, description))

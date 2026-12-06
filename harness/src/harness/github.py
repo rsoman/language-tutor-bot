@@ -30,6 +30,7 @@ class PullRequest:
     number: int
     head_sha: str
     labels: tuple[str, ...]
+    base_sha: str = ""
 
 
 class GitHub(Protocol):

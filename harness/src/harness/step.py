@@ -54,6 +54,7 @@ def run_step(
     github: GitHub,
     claude: Claude,
     trusted: frozenset[str],
+    repo: Path | None = None,
 ) -> int:
     role = STEP_ROLES.get(step)
     if role is None:
