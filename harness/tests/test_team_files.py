@@ -55,6 +55,10 @@ def test_no_agent_skill_or_workflow_can_merge() -> None:
         "gh api graphql -f query='mutation{mergePullRequest(input:{}){id}}'",
         "gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:{}){id}}'",
         "git push origin HEAD:refs/heads/main",
+        "git push origin +main",
+        "git push origin 'main'",
+        'git push origin "HEAD:main"',
+        "git push origin main;",
     ],
 )
 def test_the_guard_blocks_merging_for_every_role(example_repo: Path, command: str) -> None:
@@ -79,7 +83,24 @@ def test_issue_forms_require_the_essential_fields(form: str, required: tuple[str
         assert "required: true" in block, f"{form}: {field} is not required"
 
 
-def test_the_guard_allows_pushing_a_branch_whose_name_contains_main(example_repo: Path) -> None:
-    project = load_project(example_repo)
-    command = "git push -u origin feature/main-menu"
-    assert decide("engineer", "Bash", {"command": command}, project).allowed
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push -u origin feature/main-menu",
+        "git push origin main2",
+        "git push origin feature/merge-fix",
+    ],
+)
+def test_the_guard_allows_branch_names_that_contain_main_or_merge(
+    example_repo: Path, command: str
+) -> None:
+    assert decide("engineer", "Bash", {"command": command}, load_project(example_repo)).allowed
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["echo hi > ${PWD}/harness/x", "echo hi > $HOME/../x", "echo hi >h*/x"],
+)
+def test_redirect_targets_with_expansion_are_blocked(example_repo: Path, command: str) -> None:
+    """Promised on #60: the guard cannot expand variables or globs, so it blocks them."""
+    assert not decide("engineer", "Bash", {"command": command}, load_project(example_repo)).allowed
