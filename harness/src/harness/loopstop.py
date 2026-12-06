@@ -31,7 +31,13 @@ def check_regression(repo: Path, project: Project, *, fix_sha: str, test_path: s
     runner = next((r for r in project.runners if test_path.startswith(r.prefix)), None)
     if runner is None:
         return CheckResult(False, f"No test runner in the project settings for {test_path}")
-    test_source = _git(repo, "show", f"{fix_sha}:{test_path}")
+    try:
+        test_source = _git(repo, "show", f"{fix_sha}:{test_path}")
+        _git(repo, "rev-parse", "--verify", "-q", f"{fix_sha}^")
+    except subprocess.CalledProcessError:
+        return CheckResult(
+            False, f"{test_path} is not in the fix commit {fix_sha}, or that commit has no parent"
+        )
     with tempfile.TemporaryDirectory() as folder:
         before = Path(folder) / "before"
         _git(repo, "worktree", "add", "--detach", "-q", str(before), f"{fix_sha}^")
