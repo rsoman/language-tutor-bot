@@ -46,7 +46,7 @@
     "globals": "^17.15.0",
     "jsdom": "^31.0.1",
     "msw": "^3.0.8",
-    "orval": "8.49.0",
+    "orval": "8.51.0",
     "playwright-bdd": "^9.2.1",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",
