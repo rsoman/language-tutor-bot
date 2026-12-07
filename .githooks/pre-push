@@ -28,6 +28,11 @@ if grep -q '^backend/' <<<"$changed"; then
   (cd backend && uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest)
 fi
 
+if grep -q '^harness/' <<<"$changed"; then
+  echo "pre-push: harness checks"
+  (cd harness && uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest)
+fi
+
 if grep -q '^frontend/' <<<"$changed" && [ -f frontend/package.json ]; then
   echo "pre-push: frontend checks"
   (cd frontend && pnpm lint && pnpm typecheck && pnpm test)

@@ -1,0 +1,68 @@
+# Project settings for the AI delivery harness (spec 014, plan "Project data").
+# The harness code in harness/ names no project; everything project-specific lives here.
+# No agent role may change this file (see paths.forbidden).
+
+[project]
+id = "vaikhari"
+repository = "rsoman/language-tutor-bot"
+# Repository variable that holds the owner's GitHub login. Never write the login here.
+owner_variable = "HARNESS_OWNER"
+model = "sonnet"
+
+[paths]
+# Entries ending in "/" are folders (everything below them); others are glob patterns
+# matched against the path from the repository root.
+forbidden = [
+    "harness/",
+    ".harness/",
+    ".github/",
+    ".githooks/",
+    ".claude/",
+    "CLAUDE.md",
+    "docs/conventions/",
+    "docs/adr/",
+    "docs/product/generated/",
+    "docs/system/generated/",
+    ".env*",
+]
+# Owner-only areas ("Who writes what" in CLAUDE.md). The engineer may not write here.
+owner_only = [
+    "backend/src/tutor/llm/",
+    "backend/src/tutor/prompts/",
+    "backend/src/tutor/retrieval/",
+    "backend/src/tutor/evals/",
+    "backend/src/tutor/guardrails/",
+]
+# Files the test guard freezes once the test review passes.
+tests = [
+    "backend/tests/",
+    "frontend/e2e/",
+    "frontend/src/*.test.ts",
+    "frontend/src/*.test.tsx",
+]
+
+[roles.product-owner]
+write = ["specs/", "docs/product/"]
+
+[roles.designer]
+write = []
+
+[roles.engineer]
+write = ["backend/", "frontend/", "docs/plans/", "docs/system/"]
+
+[roles.lead-engineer]
+write = []
+
+[roles.qa]
+write = []
+
+[caps]
+# Turn caps per step (plan "Automation").
+spec = 25
+tests = 40
+review-tests = 20
+implement = 60
+review = 30
+qa = 40
+triage = 40
+fix = 40
